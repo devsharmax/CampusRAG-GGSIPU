@@ -1,0 +1,69 @@
+import { docs, localResults, tokens } from "./search";
+import scope from "../../data/scope.json" with { type: "json" };
+export const connected = ["https:", "http:"].includes(location.protocol);
+export const snapshot = docs.map((d) => ({ ...d, ...scope[d.id] }));
+export function eligible(d, filters) {
+  return Object.entries(filters).every(
+    ([k, v]) =>
+      !v || (k === "semester" ? d.semesters?.includes(+v) : d[k] === v),
+  );
+}
+export async function loadCatalog() {
+  if (!connected) return snapshot;
+  const list = [];
+  for (let offset = 0; ; offset += 200) {
+    const res = await fetch("/v1/notices?limit=200&offset=" + offset, {
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw Error();
+    const part = await res.json();
+    list.push(...part);
+    if (part.length < 200) return list;
+  }
+}
+export async function requestAnswer(
+  { question, category, previous_id, filters },
+  signal,
+  progress,
+) {
+  if (!connected)
+    return {
+      sources: localResults(question, category, INDEX)
+        .map((d) => snapshot.find((x) => x.id === d.id))
+        .filter((d) => eligible(d, filters)),
+    };
+  const r = await fetch("/v1/ask/stream", {
+    method: "POST",
+    signal,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      question,
+      category,
+      previous_id,
+      ...filters,
+      semester: Number(filters.semester) || null,
+    }),
+  });
+  if (!r.ok)
+    throw Error(
+      r.status === 429
+        ? "Too many questions. Please retry in a minute."
+        : "The server cannot verify this collection right now.",
+    );
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    pending += value;
+    const lines = pending.split("\n");
+    pending = lines.pop();
+    for (const line of lines) {
+      if (!line) continue;
+      const msg = JSON.parse(line);
+      if (msg.event === "done") return msg.result;
+      if (msg.event === "claim") progress(msg.claim);
+    }
+  }
+  throw Error("The response was interrupted. Please try again.");
+}

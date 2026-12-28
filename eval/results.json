@@ -1,0 +1,61 @@
+{
+  "generation": "d26762e2fd981e967d6e",
+  "question_count": 40,
+  "ranking": {
+    "lexical": {
+      "precision@5": 0.2,
+      "recall@5": 1,
+      "MRR": 0.9815,
+      "NDCG@5": 0.9863,
+      "median_ms": 0.09
+    },
+    "dense": {
+      "precision@5": 0.2,
+      "recall@5": 1,
+      "MRR": 0.9259,
+      "NDCG@5": 0.9442,
+      "median_ms": 1.86
+    },
+    "hybrid": {
+      "precision@5": 0.2,
+      "recall@5": 1,
+      "MRR": 1.0,
+      "NDCG@5": 1.0,
+      "median_ms": 1.84
+    },
+    "reranked": {
+      "precision@5": 0.2,
+      "recall@5": 1,
+      "MRR": 1.0,
+      "NDCG@5": 1.0,
+      "median_ms": 107.9
+    }
+  },
+  "chunk_sweep": {
+    "40/8": {
+      "count": 22,
+      "top1": 0.9259
+    },
+    "80/0": {
+      "count": 18,
+      "top1": 1
+    },
+    "120/18": {
+      "count": 18,
+      "top1": 1
+    }
+  },
+  "policy": {
+    "reference_hit": 1,
+    "safe_abstention": 1,
+    "context_precision": 1,
+    "context_recall": 1,
+    "citation_target_page": 1,
+    "verbatim_reviewed_claim": 1,
+    "temporal_case_hit": 1,
+    "median_ms": 4.21,
+    "p95_ms": 10.0,
+    "usd_per_query": 0.0,
+    "failures": []
+  }
+}

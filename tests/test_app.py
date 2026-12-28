@@ -4,6 +4,7 @@ import unittest
 from fastapi.testclient import TestClient
 from api import app
 from retrieval import ROOT, NOTICES, CONFIG
+from campus.store import SEEDS
 
 client = TestClient(app)
 
@@ -23,7 +24,7 @@ class TestSnapshot(unittest.TestCase):
             self.assertEqual(client.post('/v1/ask', json=obj).status_code, 422)
 
     def test_metadata(self):
-        self.assertEqual(client.get('/v1/notices').json(), NOTICES)
+        self.assertCountEqual(client.get('/v1/notices').json(), SEEDS)
         self.assertEqual(len({d['url'] for d in NOTICES}), len(NOTICES))
         self.assertEqual({d['id'] for d in NOTICES}, set(CONFIG['topics']))
         for d in NOTICES:

@@ -32,7 +32,14 @@ import {
   Sparkles,
 } from "lucide-react";
 import Campus from "./Campus";
-import { docs, localResults, tokens } from "./search";
+import { tokens } from "./search";
+import {
+  connected,
+  loadCatalog,
+  eligible,
+  requestAnswer,
+  snapshot,
+} from "./client";
 const groups = ["All", "Exams", "Admissions", "Campus", "Events"];
 const topics = [
   [CalendarDays, "When are the revised USAR B.Tech exams?", "Exams"],
@@ -85,6 +92,13 @@ function Link({ href, children }) {
   );
 }
 function App() {
+  const [catalog, setCatalog] = useState(connected ? [] : snapshot);
+  const [failed, setFailed] = useState(false);
+  const [prefs, setPrefs] = persist("filters", {});
+  const [pending, setPending] = useState([]);
+  const [preview, setPreview] = useState(false);
+  const controller = useRef();
+  const [updated, mark] = useState(false);
   const [page, setPage] = useState(0),
     [dark, setDark] = persist("theme", false),
     [saved, setSaved] = persist("saved", []),
@@ -100,13 +114,92 @@ function App() {
     input = useRef(),
     dialog = useRef();
   const chat = chats.find((c) => c.id === active);
-  const all = docs.filter(
+  async function refresh() {
+    try {
+      const next = await loadCatalog();
+      setFailed(false);
+      setCatalog((old) => {
+        if (
+          old.length &&
+          next.some(
+            (d) => !old.some((x) => d.id === x.id && d.sha256 === x.sha256),
+          )
+        )
+          mark(true);
+        return next;
+      });
+    } catch {
+      setFailed(true);
+      setCatalog([]);
+    }
+  }
+  useEffect(() => {
+    if (!connected) return;
+    refresh();
+    const timer = setInterval(refresh, 120000);
+    return () => clearInterval(timer);
+  }, []);
+  const fields = ["department", "course", "semester", "year"];
+  const selectors = (
+    <div className="selectors">
+      {fields.map((k) => (
+        <label key={k}>
+          {prefs[k]
+            ? (k === "semester" ? "Sem. " : "") + prefs[k]
+            : {
+                department: "Department",
+                course: "Course",
+                semester: "Semester",
+                year: "Academic year",
+              }[k]}
+          <ChevronDown size={13} />
+          <select
+            aria-label={k}
+            value={prefs[k] || ""}
+            onChange={(e) => setPrefs({ ...prefs, [k]: e.target.value })}
+          >
+            <option value="">All</option>
+            {[
+              ...new Set(
+                catalog
+                  .flatMap((d) =>
+                    k === "semester" ? d.semesters || [] : [d[k]],
+                  )
+                  .filter(Boolean),
+              ),
+            ]
+              .sort()
+              .map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+          </select>
+        </label>
+      ))}
+      <button className="inline" onClick={() => setPrefs({})}>
+        Reset
+      </button>
+    </div>
+  );
+  const all = catalog.filter(
     (d) =>
       (page !== 2 || saved.includes(d.id)) &&
       (cat === "All" || cat === d.category) &&
-      tokens(query).every((t) => Object.hasOwn(INDEX[d.id], t)),
+      eligible(d, prefs) &&
+      tokens(query).every(
+        (t) =>
+          Object.hasOwn(INDEX[d.id] || {}, t) ||
+          tokens(
+            [
+              d.label,
+              d.keywords,
+              d.original,
+              ...d.passages.map((p) => p.summary),
+            ].join(" "),
+          ).includes(t),
+      ),
   );
   useEffect(() => {
+    setPreview(false);
     if (modal) dialog.current?.showModal();
   }, [modal]);
   useEffect(() => {
@@ -117,6 +210,9 @@ function App() {
         ?.scrollIntoView({ block: "start" });
   }, [page, active, chats]);
   function nav(i, id = null) {
+    controller.current?.abort();
+    loading(false);
+    if (i === 1) mark(false);
     setPage(i);
     choose(id);
     filter("All");
@@ -146,26 +242,39 @@ function App() {
     const id = active || Date.now();
     write("");
     loading(true);
-    let results;
-    if (!["http:", "https:"].includes(location.protocol))
-      results = localResults(text, cat, INDEX);
-    else {
-      try {
-        const r = await fetch("/v1/ask", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: text, category: cat }),
-          signal: AbortSignal.timeout(4000),
-        });
-        if (!r.ok) throw Error();
-        results = (await r.json()).sources
-          .map((x) => docs.find((d) => d.id === x.id && d.sha256 === x.sha256))
-          .filter(Boolean);
-      } catch {
-        results = localResults(text, cat, INDEX);
-      }
+    const handle = new AbortController();
+    controller.current = handle;
+    setPending([]);
+    const timer = setTimeout(() => handle.abort("timeout"), 45000);
+    let data, error;
+    try {
+      data = await requestAnswer(
+        {
+          question: text,
+          category: cat,
+          previous_id: chat?.turns.at(-1)?.results?.[0]?.id,
+          filters: prefs,
+        },
+        handle.signal,
+        (c) => setPending((old) => [...old, c]),
+      );
+    } catch (e) {
+      if (handle.signal.aborted && handle.signal.reason !== "timeout") return;
+      error = handle.signal.aborted
+        ? "The server timed out. Please retry."
+        : e.message;
+    } finally {
+      clearTimeout(timer);
     }
-    const turn = { text, results, cat };
+    if (controller.current !== handle) return;
+    const turn = {
+      text,
+      results: data?.sources || [],
+      claims: data?.claims,
+      mode: data?.mode,
+      cat,
+      error,
+    };
     const current = { id, turns: [...(chat?.turns || []), turn] };
     setChats((old) =>
       [current, ...old.filter((c) => c.id !== id)].slice(0, 20),
@@ -173,12 +282,17 @@ function App() {
     choose(id);
     loading(false);
   }
-  function card(d, expanded = false) {
+  function card(d, expanded = false, claims) {
     return (
       <article key={d.id}>
         <div className="row">
           <span className={"tag " + d.category}>{d.category}</span>
-          <small>Uploaded {date(d.uploaded)}</small>
+          <small>
+            Uploaded {date(d.uploaded)}
+            {d.issued && d.issued !== d.uploaded
+              ? " · Issued " + date(d.issued)
+              : ""}
+          </small>
           {bookmark(d)}
         </div>
         <button className="title" onClick={() => show(d)}>
@@ -186,7 +300,10 @@ function App() {
           <ChevronRight size={17} />
         </button>
         {expanded &&
-          d.passages.map((p, i) => (
+          (claims?.length
+            ? claims.map((c) => ({ page: c.page, summary: c.text }))
+            : d.passages
+          ).map((p, i) => (
             <p key={i}>
               {p.summary}{" "}
               <a
@@ -199,6 +316,9 @@ function App() {
               </a>
             </p>
           ))}
+        {!!d.deadlines?.length && (
+          <small>Deadline in notice · {d.deadlines.map(date).join(", ")}</small>
+        )}
         <div className="links">
           <Link href={d.url}>
             <FileText size={15} />
@@ -210,53 +330,65 @@ function App() {
     );
   }
   const composer = (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        ask(q);
-      }}
-    >
-      <textarea
-        aria-label="Question"
-        placeholder="Ask about exams, admissions, holidays..."
-        maxLength={500}
-        ref={input}
-        rows={2}
-        value={q}
-        onChange={(e) => write(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            ask(q);
-          }
+    <>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          ask(q);
         }}
-      />
-      <div className="row">
-        <label>
-          <SlidersHorizontal size={15} />
-          {cat === "All" ? "All notices" : cat}
-          <ChevronDown size={15} />
-          <select
-            aria-label="Notice category"
-            value={cat}
-            onChange={(e) => filter(e.target.value)}
+      >
+        <textarea
+          aria-label="Question"
+          placeholder="Ask about exams, admissions, holidays..."
+          maxLength={500}
+          ref={input}
+          rows={2}
+          value={q}
+          onChange={(e) => write(e.target.value)}
+          onKeyDown={(e) => {
+            if (
+              e.key === "Enter" &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing
+            ) {
+              e.preventDefault();
+              ask(q);
+            }
+          }}
+        />
+        <div className="row">
+          <label>
+            <SlidersHorizontal size={15} />
+            {cat === "All" ? "All notices" : cat}
+            <ChevronDown size={15} />
+            <select
+              aria-label="Notice category"
+              value={cat}
+              onChange={(e) => filter(e.target.value)}
+            >
+              {groups.map((g) => (
+                <option key={g} value={g}>
+                  {g === "All" ? "All notices" : g}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="send"
+            disabled={!q.trim() || busy}
+            aria-label="Send question"
           >
-            {groups.map((g) => (
-              <option key={g} value={g}>
-                {g === "All" ? "All notices" : g}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          className="send"
-          disabled={!q.trim() || busy}
-          aria-label="Send question"
-        >
-          <ArrowUp size={22} />
-        </button>
-      </div>
-    </form>
+            <ArrowUp size={22} />
+          </button>
+        </div>
+      </form>
+      <details className="scope">
+        <summary>
+          Study filters{Object.values(prefs).some(Boolean) ? " · Active" : ""}
+        </summary>
+        {selectors}
+      </details>
+    </>
   );
   return (
     <div className={"app " + (dark ? "dark " : "") + (drawer ? "toggle" : "")}>
@@ -285,6 +417,7 @@ function App() {
             >
               <I size={18} />
               {pages[i]}
+              {i === 1 && updated && <b>New</b>}
               {i === 2 && saved.length > 0 && <b>{saved.length}</b>}
             </button>
           ))}
@@ -348,6 +481,14 @@ function App() {
             {dark ? <Sun size={20} /> : <Moon size={19} />}
           </button>
         </header>
+        {failed && (
+          <div className="fail" role="alert">
+            The notice board couldn’t load.{" "}
+            <button className="inline" onClick={refresh}>
+              Retry
+            </button>
+          </div>
+        )}
         <section ref={body}>
           {page === 0 && !chat ? (
             <div className="home content">
@@ -388,51 +529,70 @@ function App() {
             </div>
           ) : page === 0 ? (
             <div className="content talks">
-              {chat.turns.map(({ text, results, cat }, i) => (
-                <div key={i}>
-                  <div className="bubble">
-                    {text}
-                    {cat !== "All" && <small>{cat}</small>}
+              {chat.turns.map(
+                ({ text, results, cat, claims, error, mode }, i) => (
+                  <div key={i}>
+                    <div className="bubble">
+                      {text}
+                      {cat !== "All" && <small>{cat}</small>}
+                    </div>
+                    <div className="answer">
+                      <Logo />
+                      <strong>
+                        {error
+                          ? "Couldn’t verify the answer"
+                          : results.length
+                            ? "From the reviewed notices"
+                            : "No verified match"}
+                      </strong>
+                    </div>
+                    {results.length ? (
+                      <>
+                        <small>
+                          {mode ? mode + " retrieval" : "Offline snapshot"} ·
+                          Check for later revisions before acting.
+                        </small>
+                        {results.map((d) =>
+                          catalog.some(
+                            (x) => x.id === d.id && x.sha256 === d.sha256,
+                          ) ? (
+                            card(
+                              d,
+                              true,
+                              claims?.filter((c) => c.source_id === d.id),
+                            )
+                          ) : (
+                            <p key={d.id}>
+                              This revision is no longer available in the
+                              collection.
+                            </p>
+                          ),
+                        )}
+                      </>
+                    ) : (
+                      <p>
+                        {error ||
+                          "I couldn’t verify that in this collection. Try a programme or paper code."}{" "}
+                        Check the{" "}
+                        <button
+                          className="inline"
+                          onClick={() => show("sources")}
+                        >
+                          official listings
+                        </button>
+                        .
+                      </p>
+                    )}
                   </div>
-                  <div className="answer">
-                    <Logo />
-                    <strong>
-                      {results.length
-                        ? "Related notice summaries"
-                        : "No verified match"}
-                    </strong>
-                  </div>
-                  {results.length ? (
-                    <>
-                      <small>
-                        From the December 2026 snapshot. Check the scope and any
-                        later revisions before acting.
-                      </small>
-                      {results.map((d) => card(d, true))}
-                    </>
-                  ) : (
-                    <p>
-                      I couldn’t verify this in the December 2026 snapshot. Live
-                      updates are unavailable. Try a programme or paper code,
-                      change the category, or check the{" "}
-                      <button
-                        className="inline"
-                        onClick={() => show("sources")}
-                      >
-                        official listings
-                      </button>
-                      .
-                    </p>
-                  )}
-                </div>
-              ))}
+                ),
+              )}
             </div>
           ) : (
             <div className="content board">
               <h2>{pages[page]}</h2>
               <p>
                 {page === 1
-                  ? "Browse the December 2026 collection by upload date."
+                  ? "Browse reviewed notices by upload date. Filters are saved on this device."
                   : "Bookmarks are stored in this browser."}
               </p>
               <div className="find">
@@ -460,6 +620,7 @@ function App() {
                   </button>
                 ))}
               </div>
+              {selectors}
               {all.length ? (
                 all.map((d) => card(d))
               ) : (
@@ -478,11 +639,23 @@ function App() {
             </div>
           )}
         </section>
+        {busy && (
+          <div className="content streaming" role="status">
+            {pending.length
+              ? pending.map((p, i) => (
+                  <p key={i}>
+                    {p.text} <Link href={p.url}>p. {p.page}</Link>
+                  </p>
+                ))
+              : "Searching reviewed passages…"}
+          </div>
+        )}
         {page === 0 && chat && <div className="content bottom">{composer}</div>}
         <footer>
           <ShieldCheck size={15} />
           <button onClick={() => show("sources")}>
-            {docs.length} notices · Dec 2026 snapshot
+            {catalog.length} notices ·{" "}
+            {connected ? "Reviewed collection" : "Offline snapshot"}
           </button>
           <span>Independent project. Verify updates with GGSIPU.</span>
         </footer>
@@ -511,15 +684,15 @@ function App() {
             {modal === "sources" ? (
               <>
                 <p>
-                  This independent student project searches {docs.length}{" "}
+                  This independent student project searches {catalog.length}{" "}
                   selected PDFs from Guru Gobind Singh Indraprastha University.
-                  The collection covers uploads from 9–24 December 2026. It does
-                  not update automatically.
+                  {connected
+                    ? "New and changed documents require review before publication."
+                    : "This standalone snapshot covers uploads from 9–24 December 2026."}
                 </p>
                 <p>
-                  Each question is searched separately. Results are reviewed
-                  summaries, and may cover only part of a notice. Confirm
-                  current details with the university.
+                  Results are reviewed summaries, and may cover only part of a
+                  notice. Confirm current details with the university.
                 </p>
                 {Object.entries(listings).map(([k, v]) => (
                   <Link key={v} href={"https://www.ipu.ac.in/" + v}>
@@ -547,6 +720,16 @@ function App() {
                     </Link>
                   </p>
                 ))}
+                <button className="inline" onClick={() => setPreview(!preview)}>
+                  {preview ? "Hide PDF" : "Preview official PDF"}
+                </button>
+                {preview && (
+                  <iframe
+                    title="Official PDF preview"
+                    referrerPolicy="no-referrer"
+                    src={modal.url}
+                  />
+                )}
                 <Link href={modal.url}>Open original PDF</Link>
                 <Link href={modal.listings[0]}>University listing</Link>
               </>

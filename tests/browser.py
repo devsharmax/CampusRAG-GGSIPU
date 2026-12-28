@@ -16,6 +16,7 @@ with sync_playwright() as p:
             page.set_content(Path("CampusRAG.html").read_text(encoding="utf-8"))
         page.set_default_timeout(3500)
         expect(page.locator("h1")).to_contain_text("GGSIPU")
+        expect(page.locator("footer")).to_contain_text("11 notices")
         page.evaluate("document.fonts.ready")
         page.screenshot(path=f"docs/{mode}.png")
         page.get_by_text("When are the revised USAR B.Tech exams?").click()

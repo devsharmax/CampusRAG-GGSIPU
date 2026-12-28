@@ -6,3 +6,7 @@ __pycache__/
 !.env.example
 node_modules/
 *.tmp
+runtime/
+.ruff_cache/
+*.db
+*.sqlite*

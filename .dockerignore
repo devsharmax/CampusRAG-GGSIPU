@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!campus/
+!campus/*.py
+!data/
+!data/*.json
+!CampusRAG.html
+!api.py
+!retrieval.py
+**/__pycache__

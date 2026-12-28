@@ -1,0 +1,56 @@
+x-app: &base
+  build: .
+  image: campusrag:local
+  restart: unless-stopped
+  environment: &env
+    DATABASE_URL: postgresql+psycopg://campus:${POSTGRES_PASSWORD:?Run python tools/configure.py}@db:5432/campus
+    RETRIEVAL_MODE: ${RETRIEVAL_MODE:-hybrid}
+    APP_ENV: ${APP_ENV:-development}
+  volumes:
+    - state:/var/lib/campusrag
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  depends_on:
+    db:
+      condition: service_healthy
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: campus
+      POSTGRES_USER: campus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "campus"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  api:
+    <<: *base
+    environment:
+      <<: *env
+      REQUESTS_PER_MINUTE: ${REQUESTS_PER_MINUTE:-60}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:0.5b}
+    command:
+      - sh
+      - -ec
+      - |
+        if [ "$$RETRIEVAL_MODE" != lexical ]; then python -m campus.models; fi
+        exec python -m uvicorn api:app --host 0.0.0.0 --port 8317 --no-access-log
+    ports: ["127.0.0.1:8317:8317"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8317/health/ready')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  worker:
+    <<: *base
+    profiles: ["sync"]
+    command: ["python","-m","campus.cli","schedule","--hours","6","--limit","8"]
+volumes:
+  state:
+  pg:
