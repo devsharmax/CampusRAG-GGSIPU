@@ -12,14 +12,14 @@ export function eligible(d, filters) {
 export async function loadCatalog() {
   if (!connected) return snapshot;
   const list = [];
-  for (let offset = 0; ; offset += 200) {
-    const res = await fetch(origin + "/v1/notices?limit=200&offset=" + offset, {
+  for (let offset = 0; ; offset += 500) {
+    const res = await fetch(origin + "/v1/notices?limit=500&offset=" + offset, {
       signal: AbortSignal.timeout(origin ? 90000 : 20000),
     });
     if (!res.ok) throw Error();
     const part = await res.json();
     list.push(...part);
-    if (part.length < 200) return list;
+    if (part.length < 500) return list;
   }
 }
 export async function requestAnswer(

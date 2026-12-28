@@ -139,6 +139,7 @@ def ready():
         "mode": idx.mode,
         "updated": max(d["uploaded"] for d in idx.docs),
         "collection": db.last(),
+        "link_only_count": sum(1 for d in idx.docs if d.get("link_only")),
         "automatic_count": sum(1 for d in idx.docs if d.get("automatic")),
         "generation_configured": bool(endpoint()),
         "vector_store": idx.vectors.backend if idx.vectors else None,
@@ -154,7 +155,7 @@ def notices(
     semester: int | None = None,
     year: str = "",
     offset: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=200),
+    limit: int = Query(100, ge=1, le=500),
 ):
     index = service.get()
     filters = dict(

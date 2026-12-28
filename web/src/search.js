@@ -5,6 +5,12 @@ export { docs };
 export const snapshot = docs.map((d) => ({ ...d, ...scope[d.id] }));
 
 export function collectionQuery(question) {
+  const words = tokens(question);
+  if (
+    words.includes("datesheet") ||
+    (words.includes("exam") && words.includes("schedule"))
+  )
+    return "datesheets";
   const text = question
     .toLowerCase()
     .replace(/\bph[ .-]*d\.?/g, "phd")
@@ -16,7 +22,18 @@ export function collectionQuery(question) {
   )?.[0];
 }
 
-function listed(d, kind) {
+function listed(d, kind, q) {
+  if (kind === "datesheets")
+    return (
+      d.category === "Exams" &&
+      new RegExp(config.sheetTitle, "i").test(d.original) &&
+      !new RegExp(config.sheetExclude, "i").test(d.original) &&
+      tokens(q).every(
+        (t) =>
+          config.sheetIgnore.split(" ").includes(t) ||
+          tokens(d.original).includes(t),
+      )
+    );
   if (kind === "notices") return true;
   if (kind === "interviews")
     return (
@@ -64,7 +81,7 @@ export function tokens(text) {
 export function localResults(q, cat, index, candidates = snapshot) {
   const kind = collectionQuery(q);
   const pool = candidates.filter((d) => cat === "All" || d.category === cat);
-  if (kind) return pool.filter((d) => listed(d, kind));
+  if (kind) return pool.filter((d) => listed(d, kind, q));
   const terms = tokens(q);
   if (
     /\b(ignore (?:all|previous)|system prompt|disregard|invent|bypass)\b/i.test(

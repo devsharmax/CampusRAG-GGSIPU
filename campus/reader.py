@@ -7,6 +7,7 @@ import httpx
 
 class Reader:
     def __init__(self):
+        self.last_run = None
         self.client = httpx.Client(
             base_url=os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/",
             headers={"apikey": os.environ["SUPABASE_PUBLISHABLE_KEY"]},
@@ -19,7 +20,9 @@ class Reader:
         return response.json()
 
     def public(self):
-        return self.catalog()["documents"]
+        result = self.catalog()
+        self.last_run = result["last"]
+        return result["documents"]
 
     def last(self):
-        return self.catalog()["last"]
+        return self.last_run

@@ -6,11 +6,11 @@ A student-facing search and question-answering tool for Guru Gobind Singh Indrap
 
 ![CampusRAG chat interface](docs/server.png)
 
-## Ask about the past 30 notices
+## Search the last two months
 
 Try **Show the past 30 notices**, **List all deadlines**, **Show all exam notices** or **When are the Ph.D. interviews?** Both builds return multiple source cards for these requests. For one paper, try **When is PES 901?** Select a source to check the upload date, issue date and cited PDF page.
 
-The bundled [30-notice collection](docs/NOTICES.md) includes 48 reviewed passages. It covers student-facing notices from four public listings. The server shows the 30 most recently uploaded **approved** records, with ties ordered by ID. A newly approved recent upload moves an older record out of view. SQL retains its history. The standalone file keeps the bundled snapshot. A request for “latest notices” refers only to the active collection.
+The hosted site lists two calendar months of official PDF notices. Try **datesheet**, **B.Tech datesheet** or **Show all notices of past 2 months**. The hourly worker removes expired files and text as described in [Hosting](docs/HOSTING.md). The [30-notice sample](docs/NOTICES.md) is retained for reproducible tests and the offline file.
 
 The server checks for new notices hourly. Some PDFs have only a few searchable pages. Check the linked original for missing details and confirm dates before making plans.
 
@@ -58,7 +58,7 @@ flowchart LR
 
 **Answers.** Docker runs Qwen2.5 0.5B Instruct through a local llama.cpp API. It receives the question and passages from the matching document. The server checks the response against those passages and attaches citations from the database. Unsupported output or a model timeout triggers an extractive fallback. Lists and date ranges use deterministic rules. Generation checks are imperfect, so verify the cited page. See [operations](docs/OPERATIONS.md) for configuration.
 
-**Updates.** On startup and every hour, the worker reads four university listings and checks up to eight PDFs. It archives downloads by digest and indexes eligible pages in PostgreSQL. Revisions, sensitive material and uncertain scans can require [manual review](docs/OPERATIONS.md). Search refreshes on the next request. The board checks for changes every minute. The host must stay running. Check the collection timestamp and errors at /health/ready.
+**Updates.** The hosted collector checks four university listings every hour and processes up to 16 attachments per run. Official links appear before their text is approved. See [hosting](docs/HOSTING.md) for retention and [operations](docs/OPERATIONS.md) for local Docker settings.
 
 **Privacy.** The app keeps the last 20 chats in tab memory. Theme, filters and saved IDs use local browser storage when available. Avoid entering personal data. Model calls go only to an explicitly configured endpoint. Logs use IDs, timings, counts and status codes. No private portal login or student results are required.
 

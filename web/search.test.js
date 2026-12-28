@@ -48,3 +48,20 @@ test("List every reviewed notice and preserve topic filters", () => {
     snapshot.filter((d) => d.deadlines?.length),
   );
 });
+test("Date sheets exclude marks and admit card notices", () => {
+  for (const prompt of [
+    "datesheet",
+    "exam timetable",
+    "show all date sheets",
+    "डेटशीट",
+  ]) {
+    const ids = localResults(prompt, "All", index).map((d) => d.id);
+    assert.ok(ids.includes("bds"));
+    assert.ok(!ids.includes("marks"));
+    assert.ok(!ids.includes("entry"));
+  }
+  assert.deepEqual(
+    localResults("B.Tech datesheet", "All", index).map((d) => d.id),
+    ["usar"],
+  );
+});

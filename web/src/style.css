@@ -761,3 +761,7 @@ article,
 .details {
   overflow-wrap: anywhere;
 }
+
+.sheet-help { margin: 10px 0 16px; line-height: 1.55; }
+.sheet-help .inline { margin-right: 14px; }
+.sheet-help a { display: inline-flex; align-items: center; gap: 4px; }

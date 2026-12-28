@@ -6,7 +6,7 @@ Start with the [quick start](../README.md). For a host process, the default stor
 
 ## Search window
 
-The board, question service and notice API share the most recent 30 approved uploads, using ascending notice ID for same-day ties. The status command reports the number in that window. SQL retains records outside the window for review and later reinstatement. Withdrawing an entry can bring an older approved entry back into view. The standalone file only changes on rebuild. The default Compose worker publishes eligible pages automatically. The bare sync command stages changes for review.
+The hosted service uses [two calendar months of listings](HOSTING.md) and permanently removes expired data on the next successful sync. Local development retains its own approved fixtures and revision history. The standalone file only changes on rebuild.
 
 ## Import and review
 

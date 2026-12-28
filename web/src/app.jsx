@@ -33,7 +33,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import Campus from "./Campus";
-import { tokens } from "./search";
+import { tokens, collectionQuery } from "./search";
 import {
   connected,
   loadCatalog,
@@ -189,12 +189,13 @@ function App() {
       </button>
     </div>
   );
+  const boardTerms = tokens(query);
   const all = catalog.filter(
     (d) =>
       (page !== 2 || saved.includes(d.id)) &&
       (cat === "All" || cat === d.category) &&
       eligible(d, prefs) &&
-      tokens(query).every(
+      boardTerms.every(
         (t) =>
           Object.hasOwn(INDEX[d.id] || {}, t) ||
           tokens(
@@ -245,7 +246,9 @@ function App() {
       </button>
     );
   }
-  async function ask(question) {
+  async function ask(question, unfiltered = false) {
+    const category = unfiltered ? "All" : cat;
+    const selection = unfiltered ? {} : prefs;
     const text = question.trim();
     if (!text || busy) return;
     const id = active || Date.now();
@@ -263,12 +266,12 @@ function App() {
       data = await requestAnswer(
         {
           question: text,
-          category: cat,
+          category,
           previous_id:
             chat?.turns.at(-1)?.results?.length === 1
               ? chat.turns.at(-1).results[0].id
               : undefined,
-          filters: prefs,
+          filters: selection,
         },
         handle.signal,
         (c) => setPending((old) => [...old, c]),
@@ -297,7 +300,8 @@ function App() {
       results: data?.sources || [],
       claims: data?.claims,
       mode: data?.mode,
-      cat,
+      cat: category,
+      selection,
       error,
     };
     const current = { id, turns: [...(chat?.turns || []), turn] };
@@ -324,6 +328,9 @@ function App() {
           {d.label}
           <ChevronRight size={17} />
         </button>
+        {d.link_only && (
+          <small>Official listing · Open the PDF for full details</small>
+        )}
         {d.automatic && (
           <small>
             Auto-indexed {d.ocr ? "with OCR" : "from PDF"} · {d.indexed_pages}{" "}
@@ -534,8 +541,9 @@ function App() {
                 Ask about <span>GGSIPU</span>
               </h1>
               <p className="sub">
-                Search {catalog.length} university notices and check the
-                original PDF pages.
+                Search {catalog.length} university notices{" "}
+                {connected ? "from the past two months" : "in this snapshot"}{" "}
+                and open the official PDFs.
               </p>
               {composer}
               <h3>Try asking</h3>
@@ -544,7 +552,7 @@ function App() {
                   ? [
                       catalog.some((d) => d.id === "usar")
                         ? topics[0]
-                        : [CalendarDays, "Show all exam notices"],
+                        : [CalendarDays, "Show exam datesheets"],
                       [GraduationCap, "When are the Ph.D. interviews?"],
                       [FileText, "Show all notices"],
                       [ClipboardCheck, "List all deadlines"],
@@ -586,6 +594,7 @@ function App() {
                     error,
                     mode,
                     generated,
+                    selection,
                     fallback,
                   },
                   i,
@@ -604,9 +613,48 @@ function App() {
                             ? generated
                               ? "AI answer"
                               : "From the notices"
-                            : "No verified match"}
+                            : collectionQuery(text) === "datesheets"
+                              ? "No matching date sheet"
+                              : "No verified match"}
                       </strong>
                     </div>
+                    {collectionQuery(text) === "datesheets" && !error && (
+                      <div className="sheet-help">
+                        {results.length === 0 && (
+                          <p>
+                            No date sheet matched{" "}
+                            {Object.values(selection || {})
+                              .filter(Boolean)
+                              .join(" · ") ||
+                              (cat !== "All" ? cat : "this request")}{" "}
+                            {connected
+                              ? "in the past two months"
+                              : "in this snapshot"}
+                            .{" "}
+                          </p>
+                        )}
+                        {results.length > 0 && (
+                          <p>
+                            Check your programme, semester and any later
+                            revisions before using a schedule.
+                          </p>
+                        )}
+                        {(results.length === 0 ||
+                          Object.values(selection || {}).some(Boolean) ||
+                          cat !== "All") && (
+                          <button
+                            className="inline"
+                            disabled={busy}
+                            onClick={() => ask("Show all date sheets", true)}
+                          >
+                            Show all date sheets
+                          </button>
+                        )}{" "}
+                        <Link href="https://www.ipu.ac.in/exam_datesheet.php">
+                          GGSIPU date sheets
+                        </Link>
+                      </div>
+                    )}
                     {results.length ? (
                       <>
                         {generated &&
@@ -646,7 +694,8 @@ function App() {
                           ),
                         )}
                       </>
-                    ) : (
+                    ) : !error &&
+                      collectionQuery(text) === "datesheets" ? null : (
                       <p>
                         {error ||
                           "I couldn’t verify that in this collection. Try a programme or paper code."}{" "}
@@ -776,15 +825,14 @@ function App() {
               <>
                 <p>
                   This independent student project searches {catalog.length}{" "}
-                  selected PDFs from Guru Gobind Singh Indraprastha University.{" "}
+                  notices from Guru Gobind Singh Indraprastha University.{" "}
                   {connected
-                    ? "The server indexes readable public notices and holds uncertain documents for review."
+                    ? "Notices expire two months after upload. Listings without verified text open the official PDF."
                     : "This standalone snapshot covers uploads from 9–25 December 2026."}
                 </p>
                 {connected && sync && (
                   <p>
-                    {sync.automatic_count} automatically indexed notices in this
-                    collection.{" "}
+                    {sync.link_only_count || 0} notices have links only. The remaining notices include searchable excerpts.{" "}
                     {sync.collection?.at
                       ? "Last collection attempt on " +
                         new Date(sync.collection.at).toLocaleString("en-IN", {

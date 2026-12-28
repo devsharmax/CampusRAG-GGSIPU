@@ -11,6 +11,7 @@ from retrieval import CONFIG, build_index, tokenize
 from .generate import generate, focus_words, question_focus
 from .models import ENC, RANK, paths
 from .store import generation
+from .sheets import sheet_terms, matches
 from .vectors import Vectors, predict, windows
 
 
@@ -25,6 +26,8 @@ def rewrite(q):
 
 def collection_query(question):
     """Only enumerated list requests can bypass single-notice ranking."""
+    if sheet_terms(question) is not None:
+        return "datesheets"
     text = re.sub(r"\bph[ .-]*d\.?", "phd", question.lower())
     text = re.sub(r"\s+", " ", text).strip(" ?!.")
     text = re.sub(CONFIG["listPrefix"], "", text)
@@ -38,7 +41,11 @@ def collection_query(question):
     )
 
 
-def listed(doc, kind):
+def listed(doc, kind, question=""):
+    if kind == "datesheets":
+        return doc["category"] == "Exams" and matches(
+            doc["original"], sheet_terms(question) or set()
+        )
     if kind == "notices":
         return True
     if kind == "deadlines":
@@ -68,7 +75,14 @@ def scope(doc, filters):
         if k == "semester":
             if v not in doc.get("semesters", []):
                 return False
-        elif doc.get(k, "").casefold() != str(v).casefold():
+        elif (
+            k in ("department", "course")
+            and not doc.get(k)
+            and tokenize(v)
+            and set(tokenize(v)).issubset(tokenize(doc["original"]))
+        ):
+            continue
+        elif (doc.get(k) or "").casefold() != str(v).casefold():
             return False
     return True
 
@@ -349,7 +363,17 @@ class Service:
         }
         kind = collection_query(question)
         if kind:
-            sources = [d for d in idx.docs if scope(d, filters) and listed(d, kind)]
+            sources = [
+                d for d in idx.docs if scope(d, filters) and listed(d, kind, question)
+            ]
+            if kind == "notices" and re.search(r"\b30\b", question):
+                sources = sources[:30]
+            if kind == "datesheets" and not sources:
+                return {
+                    **no,
+                    "mode": "datesheets",
+                    "answer": "No matching date sheet for this programme or selection in the past two months. Check https://www.ipu.ac.in/exam_datesheet.php",
+                }
             claims = []
             for doc in sources:
                 rows = {
@@ -368,19 +392,41 @@ class Service:
                             url=doc["url"] + "#page=" + str(passage["page"]),
                         )
                     )
-            if not claims or generation(self.store.public()) != idx.version:
+            if not sources or generation(self.store.public()) != idx.version:
                 return no
             return {
                 **no,
                 "status": "related",
                 "sources": sources,
                 "claims": claims,
-                "mode": "notice collection",
+                "mode": "datesheets" if kind == "datesheets" else "notice collection",
                 "version": idx.version,
-                "answer": "\n".join(c["text"] for c in claims),
+                "answer": "\n".join(d["original"] + " — " + d["url"] for d in sources)
+                if kind == "datesheets" or not claims
+                else "\n".join(c["text"] for c in claims),
             }
         results = idx.search(question, filters, prior)
         if not results:
+            terms = set(tokenize(rewrite(question)))
+            links = [
+                d
+                for d in idx.docs
+                if d.get("link_only")
+                and scope(d, filters)
+                and terms
+                and terms.issubset(idx.weights[d["id"]])
+            ]
+            if links:
+                return {
+                    **no,
+                    "status": "related",
+                    "sources": links,
+                    "mode": "title matches",
+                    "version": idx.version,
+                    "answer": "\n".join(
+                        d["original"] + " — " + d["url"] for d in links
+                    ),
+                }
             return no
         top, pos = results[0]
         temporal = period(

@@ -68,6 +68,27 @@ class WindowTest(unittest.TestCase):
             self.service.ask("Show all notices for MBA hostel fees", {})["sources"]
         )
 
+    def test_sheet_requests_and_active_filters(self):
+        for q in [
+            "datesheet",
+            "Show exam datesheets",
+            "give me date sheet",
+            "time table",
+            "डेटशीट",
+        ]:
+            r = self.service.ask(q, {}, prior="marks")
+            self.assertIn("bds", [d["id"] for d in r["sources"]])
+            self.assertNotIn("marks", [d["id"] for d in r["sources"]])
+            self.assertTrue(r["claims"])
+        r = self.service.ask("datesheet", {"department": "USARD"})
+        self.assertFalse(r["sources"])
+        self.assertIn("exam_datesheet.php", r["answer"])
+        r = self.service.ask("B.Tech datesheet", {})
+        self.assertEqual([d["id"] for d in r["sources"]], ["usar"])
+        self.assertEqual(
+            len(self.service.ask("all notices of past 2 months", {})["sources"]), 30
+        )
+
     def test_calendar_expiry(self):
         from datetime import date
         from campus.store import active_upload

@@ -20,6 +20,7 @@ for name in (
     "models",
     "engine",
     "reader",
+    "sheets",
     "vectors",
 ):
     files[f"campus/{name}.py"] = f"campus/{name}.py"
