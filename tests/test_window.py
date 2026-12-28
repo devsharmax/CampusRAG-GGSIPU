@@ -68,7 +68,18 @@ class WindowTest(unittest.TestCase):
             self.service.ask("Show all notices for MBA hostel fees", {})["sources"]
         )
 
-    def test_new_approval_moves_window_without_erasing_history(self):
+    def test_calendar_expiry(self):
+        from datetime import date
+        from campus.store import active_upload
+
+        self.assertTrue(active_upload("2026-10-29", date(2026, 12, 28)))
+        self.assertFalse(active_upload("2026-10-28", date(2026, 12, 28)))
+        self.assertFalse(active_upload("2026-12-31", date(2027, 2, 28)))
+        self.assertTrue(active_upload("2023-12-31", date(2024, 2, 28)))
+        self.assertFalse(active_upload("2023-12-31", date(2024, 2, 29)))
+        self.assertFalse(active_upload("2027-01-01", date(2026, 12, 28)))
+
+    def test_no_fixed_record_cap(self):
         before = self.service.ask("Show all notices", {})["sources"]
         old = before[-1]
         future = {
@@ -81,7 +92,7 @@ class WindowTest(unittest.TestCase):
         with self.store.db.begin() as c:
             self.store.write(c, "fixture", {"doc": future, "status": "approved"})
         after = self.service.ask("Show all notices", {})["sources"]
-        self.assertEqual(after, [future, *before[:-1]])
+        self.assertEqual(after, [future, *before])
         self.assertEqual(len(self.store.rows()), 31)
         self.store.block("fixture", "withdrawn")
         self.assertEqual(self.service.ask("Show all notices", {})["sources"], before)

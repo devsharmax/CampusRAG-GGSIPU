@@ -1,6 +1,8 @@
 """SQL is authoritative. Every change of public state invalidates the index."""
 
+import calendar
 import json
+from zoneinfo import ZoneInfo
 import os
 import re
 from datetime import date, datetime, timezone
@@ -96,7 +98,17 @@ class Review(BaseModel):
     date_rows: dict[str, list[int]] = {}
 
 
-PUBLIC_WINDOW = 30
+def india_today():
+    return datetime.now(ZoneInfo("Asia/Kolkata")).date()
+
+
+def active_upload(uploaded, today):
+    start = date.fromisoformat(uploaded)
+    year, month = divmod(start.month + 1, 12)
+    year += start.year
+    month += 1
+    end = date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
+    return start <= today < end
 
 
 class Store:
@@ -178,8 +190,10 @@ class Store:
                     .order_by(records.c.key)
                 )
             )
-        # Keep history in SQL. Only the most recent approved uploads are searchable.
-        return sorted(docs, key=lambda d: d["uploaded"], reverse=True)[:PUBLIC_WINDOW]
+        if os.getenv("CAMPUS_ROLLING") == "1":
+            today = india_today()
+            docs = [d for d in docs if active_upload(d["uploaded"], today)]
+        return sorted(docs, key=lambda d: d["uploaded"], reverse=True)
 
     def log(self, obj):
         with self.db.begin() as c:
@@ -198,6 +212,8 @@ class Store:
         with self.db.begin() as c:
             self.lock(c)
             row = self.get(c, meta["id"])
+            if row and row["status"] == "listed":
+                row = None
             if row and row["doc"]["url"] != meta["url"]:
                 raise ValueError("ID collision")
             if row and row["status"] in ("withdrawn", "superseded", "conflict"):
@@ -220,7 +236,7 @@ class Store:
                 other_doc = other["doc"]
                 if other_doc["id"] == meta["id"]:
                     continue
-                if other_doc["sha256"] == digest:
+                if other_doc.get("sha256") == digest:
                     related[other_doc["id"]] = "same PDF"
                 elif (
                     other_doc["original"].casefold() == meta["original"].casefold()

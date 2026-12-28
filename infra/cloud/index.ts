@@ -71,10 +71,66 @@ Deno.serve(async (req) => {
       await sql`select pg_advisory_xact_lock(78816355)`;
       const [version] =
         await sql`select coalesce(max(id),0) as id from campusrag.revisions`;
+      if (op === "listings") {
+        const docs = await req.json();
+        if (
+          !Array.isArray(docs) ||
+          docs.length > 4000 ||
+          docs.some(
+            (m) =>
+              !m.url?.startsWith("https://www.ipu.ac.in/") ||
+              !m.id ||
+              !m.original,
+          )
+        )
+          return response({}, 400);
+        const count = await sql`insert into campusrag.records(key,value)
+          select d->>'id',json_build_object('doc',d,'status','listed','seen',null)
+          from json_array_elements(${JSON.stringify(docs)}::text::json) d
+          where (d->>'uploaded')::date + interval '2 months' > (now() at time zone 'Asia/Kolkata')::date
+          on conflict(key) do nothing returning key`;
+        return response({ listed: count.length });
+      }
       if (op === "snapshot") {
-        const rows = await sql`select value from campusrag.records`;
+        // Delete expired versions, retaining blobs referenced by any unexpired version.
+        const expired = await sql`with versions as (
+          select value from campusrag.records union all select value from campusrag.revisions
+        ), candidates as (
+          select value->'doc'->>'sha256' digest,
+            (value->'doc'->>'uploaded')::date + interval '2 months' <= (now() at time zone 'Asia/Kolkata')::date expired
+          from versions
+        ) select digest from candidates where digest ~ '^[0-9a-f]{64}$'
+        group by digest having bool_and(coalesce(expired,false))`;
+        const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        for (let i = 0; i < expired.length; i += 100) {
+          const prefixes = expired
+            .slice(i, i + 100)
+            .map((x) => x.digest + ".pdf");
+          const removed = await fetch(
+            Deno.env.get("SUPABASE_URL") + "/storage/v1/object/campus-notices",
+            {
+              method: "DELETE",
+              headers: {
+                apikey: key,
+                Authorization: "Bearer " + key,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ prefixes }),
+            },
+          );
+          if (!removed.ok) throw Error("Archive expiry failed");
+        }
+        await sql`delete from campusrag.revisions where (value->'doc'->>'uploaded')::date + interval '2 months' <= (now() at time zone 'Asia/Kolkata')::date`;
+        await sql`delete from campusrag.records where (value->'doc'->>'uploaded')::date + interval '2 months' <= (now() at time zone 'Asia/Kolkata')::date`;
+        const [current] =
+          await sql`select coalesce(max(id),0) as id from campusrag.revisions`;
+        const files =
+          await sql`select name from storage.objects where bucket_id='campus-notices'`;
+        const rows =
+          await sql`select (value::jsonb - 'pages') as value from campusrag.records`;
         return response({
-          version: version.id,
+          version: current.id,
+          archived: files.map((x) => x.name.slice(0, -4)),
           rows: rows.map((row) => row.value),
         });
       }
@@ -88,7 +144,11 @@ Deno.serve(async (req) => {
           throw Error("invalid notice");
         const data = JSON.stringify(row);
         await sql`insert into campusrag.records(key,value) values(${row.doc.id},${data}::text::json)
-          on conflict(key) do update set value=excluded.value`;
+          on conflict(key) do update set value=case when excluded.value->'pages' is null
+            and campusrag.records.value->'pages' is not null
+            and campusrag.records.value->'doc'->>'sha256'=excluded.value->'doc'->>'sha256'
+            then (excluded.value::jsonb || jsonb_build_object('pages',campusrag.records.value->'pages'))::json
+            else excluded.value end`;
         const last =
           await sql`select value->>'status' as status,value->'doc' as doc from campusrag.revisions where key=${row.doc.id} order by id desc limit 1`;
         if (

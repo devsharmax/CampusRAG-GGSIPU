@@ -35,6 +35,7 @@ def post(op, **kwargs):
 
 
 def main():
+    os.environ["CAMPUS_ROLLING"] = "1"
     snapshot = post("snapshot")
     before = {row["doc"]["id"]: row for row in snapshot["rows"]}
     with tempfile.TemporaryDirectory() as folder:
@@ -46,7 +47,7 @@ def main():
                     insert(records), [{"key": k, "value": v} for k, v in before.items()]
                 )
         try:
-            report = run(store, 8, 1, True)
+            report = run(store, 16, 40, True)
         except Exception as exc:
             post(
                 "commit",
@@ -58,7 +59,13 @@ def main():
             )
             raise
         updates = [row for row in store.rows() if row != before.get(row["doc"]["id"])]
+        links = [r["doc"] for r in updates if r["status"] == "listed"]
+        updates = [r for r in updates if r["status"] != "listed"]
+        if links:
+            print(post("listings", json=links))
         for path in (HOME / "blobs").glob("*.pdf"):
+            if path.stem in snapshot.get("archived", []):
+                continue
             result = post("pdf", content=path.read_bytes())
             if result["digest"] != path.stem:
                 raise ValueError("Archive digest mismatch")

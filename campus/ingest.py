@@ -34,7 +34,7 @@ SKIP = re.compile(
 KNOWN = {d["url"]: d["id"] for d in SEEDS}
 
 
-def parse(html, listing, category):
+def parse(html, listing, category, *, include_links=False):
     soup = BeautifulSoup(html, "html.parser")
     for row in soup.select("tr"):
         cells = row.find_all("td")
@@ -43,7 +43,7 @@ def parse(html, listing, category):
         title = " ".join(a.stripped_strings)
         title = " ".join(title.split())
         url = unquote(urljoin(listing, a["href"].strip()))
-        if not official(url) or not title or SKIP.search(title):
+        if not official(url) or not title or (not include_links and SKIP.search(title)):
             continue
         try:
             uploaded = (
@@ -144,6 +144,10 @@ def sync(store, client, limit=4, pages=1, *, automatic=False):
         errors=0,
     )
     links = {}
+    from .store import active_upload, india_today
+
+    today = india_today()
+    rolling = os.getenv("CAMPUS_ROLLING") == "1"
     for feed, category in FEEDS.items():
         listing = BASE + feed
         for page in range(1, pages + 1):
@@ -151,10 +155,18 @@ def sync(store, client, limit=4, pages=1, *, automatic=False):
             r = client.fetch(url, limit=2500000)
             if r.status_code != 200:
                 raise ValueError("Listing unavailable")
-            rows = list(parse(r.text, listing, category))
+            rows = list(parse(r.text, listing, category, include_links=rolling))
             if not rows:
                 raise ValueError("No parsed notice rows")
+            if rolling and all(
+                not active_upload(m["uploaded"], today)
+                and m["uploaded"] < today.isoformat()
+                for m in rows
+            ):
+                break
             for meta in rows:
+                if rolling and not active_upload(meta["uploaded"], today):
+                    continue
                 if meta["url"] in links:
                     previous = links[meta["url"]]
                     if listing not in previous["listings"]:
@@ -170,9 +182,26 @@ def sync(store, client, limit=4, pages=1, *, automatic=False):
     archive.mkdir(parents=True, exist_ok=True)
     old = {r["doc"]["url"]: r for r in store.rows()}
     # Cycle through older known attachments even if the source has paginated them away.
-    queue = list(links.values())
+    if rolling:
+        from .store import records
+        from sqlalchemy import insert
+
+        additions = [
+            {"key": m["id"], "value": {"doc": m, "status": "listed", "seen": None}}
+            for m in links.values()
+            if m["url"] not in old
+        ]
+        if additions:
+            with store.db.begin() as c:
+                c.execute(insert(records), additions)
+    queue = [m for m in links.values() if not SKIP.search(m["original"])]
     for url, row in old.items():
-        if url not in links and row["status"] == "approved" and official(url):
+        if (
+            url not in links
+            and row["status"] == "approved"
+            and official(url)
+            and (not rolling or active_upload(row["doc"]["uploaded"], today))
+        ):
             queue.append(
                 {
                     k: row["doc"][k]
@@ -188,17 +217,14 @@ def sync(store, client, limit=4, pages=1, *, automatic=False):
             )
     # At least one slot for revalidation if there is prior data.
     fresh = sorted(
-        (m for m in queue if m["url"] not in old),
+        (
+            m
+            for m in queue
+            if m["url"] not in old or old[m["url"]]["status"] == "listed"
+        ),
         key=lambda m: m["uploaded"],
         reverse=True,
     )
-    if automatic:
-        # Do not backfill expired material ahead of current notices.
-        from .store import PUBLIC_WINDOW
-
-        active = store.public()
-        if len(active) >= PUBLIC_WINDOW:
-            fresh = [m for m in fresh if m["uploaded"] >= active[-1]["uploaded"]]
     known = sorted(
         (
             m
@@ -208,10 +234,12 @@ def sync(store, client, limit=4, pages=1, *, automatic=False):
         ),
         key=lambda m: old[m["url"]].get("seen") or "",
     )
-    selected = fresh[: max(1, limit // 2)]
+    selected = fresh[: max(1, limit - 2 if rolling else limit // 2)]
     selected = (selected + known + fresh[len(selected) :])[:limit]
     for m in selected:
         prior = old.get(m["url"], {})
+        if prior.get("status") == "listed":
+            prior = {}
         if prior.get("status") == "missing":
             prior["headers"] = {}
         try:
