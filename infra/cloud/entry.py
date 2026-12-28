@@ -8,6 +8,6 @@ os.environ.update(
     REQUESTS_PER_MINUTE="10",
     LLM_BASE_URL="https://api.groq.com/openai/v1" if os.getenv("GROQ_API_KEY") else "off",
     LLM_API_KEY=os.getenv("GROQ_API_KEY", ""),
-    LLM_MODEL=os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"),
+    LLM_MODEL=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
 )
 from server import app  # noqa: E402,F401

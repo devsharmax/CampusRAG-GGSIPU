@@ -150,6 +150,35 @@ class LiveTest(unittest.TestCase):
                 generate(TITLE, [BODY])[1]["fallback"], "model_unavailable"
             )
 
+    def test_provider_errors_are_sanitized(self):
+        with (
+            patch.dict(os.environ, LLM_API_KEY=' "test-value" '),
+            patch("campus.generate.httpx.post") as request,
+        ):
+            for status, category in [
+                (401, "provider_auth"),
+                (400, "provider_model"),
+                (429, "provider_limit"),
+            ]:
+                request.return_value = httpx.Response(
+                    status,
+                    request=httpx.Request("POST", "https://example.org"),
+                    json={
+                        "error": {
+                            "code": "model_decommissioned",
+                            "message": "private details",
+                        }
+                    },
+                )
+                answer, usage = generate(TITLE, [BODY])
+                self.assertIsNone(answer)
+                self.assertEqual(usage["fallback"], category)
+                self.assertNotIn("private details", str(usage))
+                self.assertEqual(
+                    request.call_args.kwargs["headers"]["Authorization"],
+                    "Bearer test-value",
+                )
+
     def test_revision_during_generation(self):
         meta = {
             "id": "orchid",

@@ -6,7 +6,7 @@
 
 Vercel Hobby serves the React client and FastAPI in Mumbai. The hosted search uses BM25 and document filters. Docker remains available for hybrid search with MiniLM and the local generator. Supabase holds a private PostgreSQL schema and private PDF bucket. The public read function returns only the active 30 approved documents and latest sync summary. Visitors follow source links to official university PDFs.
 
-The Vercel function needs SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in Production. Set GROQ_API_KEY in Vercel and redeploy to enable generated answers. Optionally set GROQ_MODEL to an available free model supported by the Groq account. Questions and matching excerpts may go to Groq. Never enter personal details. Without a key, or if validation or quota checks fail, the API returns source excerpts. Check usage.engine on a single-document question to verify generation. Listing requests use deterministic logic.
+The Vercel function needs SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in Production. Set GROQ_API_KEY in Vercel and redeploy to enable generated answers. The current default is GPT-OSS 20B via Groq. Optionally set GROQ_MODEL to an available free model supported by the Groq account. Questions and matching excerpts may go to Groq. Never enter personal details. Without a key, or if validation or quota checks fail, the API returns source excerpts. Check usage.engine on a single-document question to verify generation. Listing requests use deterministic logic.
 
 ## Hourly collection
 

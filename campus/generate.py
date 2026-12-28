@@ -112,9 +112,24 @@ def generate(question, passages):
             },
         ],
     }
+    if base == "https://api.groq.com/openai/v1" and payload["model"].startswith(
+        "openai/gpt-oss-"
+    ):
+        if "start" in question_focus(question) and re.search(
+            r"\b(when|month|date)\b", question, re.I
+        ):
+            payload["messages"][0]["content"] += (
+                " For this start date question, return only the exact start date phrase "
+                "for the named programme, including the year if given. Copy it verbatim "
+                "without formatting or extra words. If absent return UNKNOWN."
+            )
+        payload.pop("max_tokens")
+        payload.update(
+            max_completion_tokens=768, reasoning_effort="low", include_reasoning=False
+        )
     try:
         headers = {}
-        if key := os.getenv("LLM_API_KEY"):
+        if key := os.getenv("LLM_API_KEY", "").strip().strip("\"'").strip():
             headers["Authorization"] = "Bearer " + key
         r = httpx.post(
             base + "/chat/completions",
@@ -141,6 +156,24 @@ def generate(question, passages):
             return None, usage
         usage["engine"] = "generated"
         return answer, usage
+    except httpx.HTTPStatusError as exc:
+        # Report only a coarse category. Never log the provider body or headers.
+        usage["fallback"] = {
+            401: "provider_auth",
+            403: "provider_access",
+            404: "provider_model",
+            413: "provider_size",
+            429: "provider_limit",
+            400: "provider_request",
+        }.get(exc.response.status_code, "model_unavailable")
+        if exc.response.status_code == 400:
+            try:
+                code = exc.response.json()["error"]["code"]
+                if code in ("model_decommissioned", "model_not_found"):
+                    usage["fallback"] = "provider_model"
+            except (KeyError, TypeError, ValueError):
+                pass
+        return None, usage
     except (
         httpx.HTTPError,
         KeyError,
