@@ -16,6 +16,7 @@ from urllib.robotparser import RobotFileParser
 import httpx
 from bs4 import BeautifulSoup
 
+from .archive import archive_pdf
 from .store import HOME, SEEDS, official
 
 BASE = "https://www.ipu.ac.in/"
@@ -243,6 +244,8 @@ def sync(store, client, limit=4, pages=1, *, automatic=False):
             file = archive / (digest + ".pdf")
             if not file.exists() or sha256(file.read_bytes()).hexdigest() != digest:
                 file.write_bytes(r.content)
+            if changed:
+                archive_pdf(r.content)
             metadata_changed = any(
                 m[k] != prior.get("doc", {}).get(k) for k in ("original", "uploaded")
             )

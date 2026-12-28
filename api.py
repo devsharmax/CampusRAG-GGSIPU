@@ -25,7 +25,21 @@ app = FastAPI(
     docs_url="/docs" if os.getenv("APP_ENV") != "production" else None,
     redoc_url=None,
 )
-db = Store()
+if os.getenv("CAMPUS_HOSTED") == "1":
+    from fastapi.middleware.cors import CORSMiddleware
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=r"https://[a-z0-9-]+[.]vercel[.]app",
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
+if os.getenv("CAMPUS_READER") == "1":
+    from campus.reader import Reader
+
+    db = Reader()
+else:
+    db = Store()
 service = Service(db)
 log = logging.getLogger("uvicorn.error")
 guard = Lock()

@@ -10,3 +10,6 @@ runtime/
 .ruff_cache/
 *.db
 *.sqlite*
+
+/public/
+/.vercel/

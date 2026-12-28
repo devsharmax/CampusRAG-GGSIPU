@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: campusrag-ggsipu
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    healthCheckPath: /health/live
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: CAMPUS_HOSTED
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODEL
+        value: llama-3.1-8b-instant
+      - key: LLM_API_KEY
+        sync: false
+      - key: REQUESTS_PER_MINUTE
+        value: "10"

@@ -105,9 +105,34 @@ class Store:
         url = (
             url or os.getenv("DATABASE_URL") or "sqlite:///" + str(HOME / "catalog.db")
         )
-        self.db = create_engine(url, pool_pre_ping=True)
+        options = {}
+        hosted = os.getenv("CAMPUS_HOSTED") == "1"
+        if hosted:
+            from sqlalchemy.engine import make_url
+
+            url = make_url(url)
+            if url.get_backend_name() not in ("postgres", "postgresql"):
+                raise ValueError("Hosted mode requires a PostgreSQL DATABASE_URL")
+            url = url.set(drivername="postgresql+psycopg")
+            options = dict(
+                pool_size=3,
+                max_overflow=1,
+                pool_recycle=240,
+                connect_args={
+                    "sslmode": "require",
+                    "connect_timeout": 10,
+                    "prepare_threshold": None,
+                },
+            )
+        self.db = create_engine(url, pool_pre_ping=True, **options)
         with self.db.begin() as c:
             self.lock(c)
+            if hosted:
+                c.execute(text("CREATE SCHEMA IF NOT EXISTS campusrag"))
+                self.db = self.db.execution_options(
+                    schema_translate_map={None: "campusrag"}
+                )
+                c.execution_options(schema_translate_map={None: "campusrag"})
             schema.create_all(c)
             for d in SEEDS:
                 current = self.get(c, d["id"])

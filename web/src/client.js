@@ -1,4 +1,6 @@
 import { snapshot, localResults, localClaims } from "./search";
+export const origin =
+  document.querySelector('meta[name="campus-api"]')?.content || "";
 export const connected = ["https:", "http:"].includes(location.protocol);
 export { snapshot };
 export function eligible(d, filters) {
@@ -11,8 +13,8 @@ export async function loadCatalog() {
   if (!connected) return snapshot;
   const list = [];
   for (let offset = 0; ; offset += 200) {
-    const res = await fetch("/v1/notices?limit=200&offset=" + offset, {
-      signal: AbortSignal.timeout(20000),
+    const res = await fetch(origin + "/v1/notices?limit=200&offset=" + offset, {
+      signal: AbortSignal.timeout(origin ? 90000 : 20000),
     });
     if (!res.ok) throw Error();
     const part = await res.json();
@@ -34,7 +36,7 @@ export async function requestAnswer(
     );
     return { sources, claims: localClaims(question, sources) };
   }
-  const r = await fetch("/v1/ask/stream", {
+  const r = await fetch(origin + "/v1/ask/stream", {
     method: "POST",
     signal,
     headers: { "Content-Type": "application/json" },

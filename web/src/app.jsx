@@ -1,3 +1,4 @@
+import { origin as apiOrigin } from "./client";
 import React, { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -119,7 +120,9 @@ function App() {
     try {
       const next = await loadCatalog();
       if (connected)
-        fetch("/health/ready", { signal: AbortSignal.timeout(8000) })
+        fetch(apiOrigin + "/health/ready", {
+          signal: AbortSignal.timeout(8000),
+        })
           .then((r) => (r.ok ? r.json() : null))
           .then(setSync)
           .catch(() => setSync(null));
@@ -251,7 +254,10 @@ function App() {
     const handle = new AbortController();
     controller.current = handle;
     setPending([]);
-    const timer = setTimeout(() => handle.abort("timeout"), 45000);
+    const timer = setTimeout(
+      () => handle.abort("timeout"),
+      apiOrigin ? 115000 : 45000,
+    );
     let data, error;
     try {
       data = await requestAnswer(
@@ -356,6 +362,12 @@ function App() {
   }
   const composer = (
     <>
+      {(apiOrigin || sync?.generation_configured) && (
+        <small>
+          Groq may process your question and matching notice text. Avoid
+          personal details.
+        </small>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
