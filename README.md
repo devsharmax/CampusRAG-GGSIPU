@@ -1,5 +1,7 @@
 # CampusRAG · GGSIPU
 
+[Open CampusRAG](https://campusrag-ggsipu.vercel.app/) · [Public hosting and updates](docs/HOSTING.md)
+
 A student-facing search and question-answering tool for Guru Gobind Singh Indraprastha University. Ask a question, inspect the cited page, then open the university PDF. This is an independent engineering project. The included collection contains **30 selected notices uploaded 9–25 December 2026**. It does not establish that a schedule is still in force. Check [GGSIPU](https://www.ipu.ac.in/) and the [university disclaimer](https://www.ipu.ac.in/disclaimer.php) before acting.
 
 ![CampusRAG chat interface](docs/server.png)
