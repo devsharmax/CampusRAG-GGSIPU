@@ -6,7 +6,7 @@ Start with the [quick start](../README.md). For a host process, the default stor
 
 ## Search window
 
-The board, question service and notice API share the most recent 30 approved uploads, using ascending notice ID for same-day ties. The status command reports the number in that window. SQL retains records outside the window for review and later reinstatement. Withdrawing an entry can bring an older approved entry back into view. The standalone file only changes on rebuild. A sync stages changes and never publishes them on its own.
+The board, question service and notice API share the most recent 30 approved uploads, using ascending notice ID for same-day ties. The status command reports the number in that window. SQL retains records outside the window for review and later reinstatement. Withdrawing an entry can bring an older approved entry back into view. The standalone file only changes on rebuild. The default Compose worker publishes eligible pages automatically. The bare sync command stages changes for review.
 
 ## Import and review
 
@@ -45,15 +45,15 @@ Use `python -m campus.cli withdraw ID` when a withdrawal is verified and `python
 
 ## Schedule
 
-The optional worker starts immediately and repeats the bounded run every six hours. Run only one scheduler per database. Do not use a public endpoint for administration.
+Compose starts one worker immediately and repeats every hour. Set SYNC_HOURS to change the interval. Keep one scheduler per database.
 
 ```bash
-docker compose --profile sync up -d worker
+docker compose up -d worker
 docker compose logs --tail 50 worker
 docker compose stop worker
 ```
 
-For local development use `python -m campus.cli schedule --hours 6 --pages 1 --limit 8`. The worker stages changes, without automatically publishing them. Batch size bounds network and OCR load. Increase page depth for historical backfills. Cached ETags and Last-Modified are used when available. Otherwise files are downloaded and compared by SHA-256. Files over 12 MB, encrypted documents and documents over 35 pages need separate review. OCR uses English Tesseract. Scanned tables remain page text with uncertain column alignment. Native text tables use PyMuPDF. Adjust thresholds only after sampling errors.
+For local development use `python -m campus.cli schedule --hours 1 --pages 1 --limit 8 --auto-index`. Omit --auto-index for review-only operation. Run `python -m campus.cli sync --auto-index --pages 1 --limit 8` for a single pass. Check collection.value.errors and collection.at on /health/ready. A failed run can leave earlier notices searchable.
 
 ## Retrieval settings
 
@@ -73,9 +73,9 @@ The local process reads environment variables from the shell. Compose substitute
 
 To try Chroma or Qdrant, run `python -m pip install -r requirements-vectors.txt` in the host virtual environment. Download the models first. Set VECTOR_BACKEND=chroma and run `python -m campus.cli reindex`. For migration, point QDRANT_URL at a private instance, switch the variable to qdrant and reindex from SQL. Compare the same questions against exact search. Switch back to exact on drift. Reads use generation-specific collections. Old generations require explicit retention management. The pilot retrieves all candidates to avoid filtering bias. Use server-side metadata filters and bounded ANN queries before scaling. Chroma persistence and an in-memory Qdrant client were tested locally. A networked Qdrant cluster was not tested.
 
-### Optional local LLM
+### Local generation
 
-The default is extractive. To run with Ollama on the same host as the Python process, start the local Ollama server and use the following in a separate shell.
+Compose runs llama.cpp on its internal network. Set LLM_BASE_URL=off to use excerpts only. A host Python process uses excerpts by default. For Ollama on the Python host, start Ollama and run the following in a separate shell.
 
 ```bash
 ollama pull qwen2.5:0.5b
@@ -84,7 +84,7 @@ export LLM_MODEL=qwen2.5:0.5b
 python -m uvicorn api:app --host 127.0.0.1 --port 8317 --no-access-log
 ```
 
-A local llama.cpp server with Qwen2.5-0.5B-Instruct Q4_K_M was exercised via the same /v1 interface. Inspect usage.engine in the API response. The generator produces a JSON list of evidence IDs, never unrestricted factual prose. Invalid output, unavailable models and incompatible response schemas trigger extractive fallback. The top evidence stays included. Date-window requests follow deterministic logic. Remote providers would receive questions and selected summaries, so approve privacy and cost terms before changing endpoints.
+Inspect usage.engine to distinguish generated answers from excerpts. The server validates generated text and attaches stored citations. A timeout or failed validation falls back to excerpts. A remote endpoint receives questions and selected passages. Check privacy and pricing before enabling one.
 
 ## Backup, recovery and monitoring
 
