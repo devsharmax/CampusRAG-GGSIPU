@@ -147,7 +147,7 @@ CampusRAG/
 
 ## Phase dependencies, effort and commit milestones
 
-Each row ends in a proposed Git commit subject and a review gate. Hours are pilot effort including learning. Later lessons will supply the actual code, commands, tests and debugging walkthrough for that phase after confirmation.
+Each row ends in a proposed Git commit subject and a review gate. Hours are pilot effort including learning. The [engineering lab](docs/LESSONS.md) maps the phases to working code and experiments. See the [evaluation report](docs/EVALUATION.md) for measured results and remaining release gates.
 
 |Phase|Depends on and knowledge|Hours|Commit milestone and acceptance test|
 |---|---|---:|---|

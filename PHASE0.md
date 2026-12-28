@@ -1,6 +1,6 @@
 # Phase 0 • What can a retrieved passage prove?
 
-**Goal** • In six hours, trace a question through retrieval and generation, compute a similarity score, test a miniature retriever and explain why a high score cannot authorize a factual answer. Use only synthetic cards. Stop here before Phase 1.
+**Goal** • In six hours, trace a question through retrieval and generation, compute a similarity score, test a miniature retriever and explain why a high score cannot authorize a factual answer. Use only synthetic cards.
 
 **Prerequisites** • A terminal, basic Python functions, dictionaries, loops and a text editor. Spend 60 minutes on setup and Python, 90 on the concepts, 90 on the lab, 60 on HTTP/SQL/Git and 60 on the review.
 
@@ -102,4 +102,4 @@ Pass all six supplied tests, add the seventh, derive both 0.707 and 0.816, and e
 3. Why would changing the encoder require re-embedding stored passages? Explain coordinate compatibility.
 4. How would you handle two current circulars giving different deadlines? Identify scope, check explicit supersession, show both sources and withhold a definitive date if unresolved.
 
-For mentor review, share the test result and your explanation of the price example. Provide your university name, official URL and any known public listing when ready. Phase 1 begins only after you confirm.
+Compare your explanation of the price example with the real timetable problem in [Phase 1](PHASE1.md).

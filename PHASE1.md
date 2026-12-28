@@ -19,10 +19,12 @@ At inspection, robots.txt returned HTTP 404. That observation grants no permissi
 
 1. The [USAR revision](https://www.ipu.ac.in/Pubinfo2027/nt091226113849_7de0cdcfcc67e5e9.pdf) is dated 8 December 2026 and listed on 9 December. The directory name contains 2027. None of those fields alone is an exam date. Keep document issue, web upload, scheduled event, and time of observation separate. Use Asia/Kolkata for university-local times.
 2. The same USAR PDF appears under two listings. Keep both references and deduplicate the bytes. Its table places original and replacement dates side by side. Store the pair alongside cohort, code, batch, shift and page. A flat OCR text stream mixed columns during inspection. Verify the row visually before publishing.
-3. The [revised USBAS notice](https://www.ipu.ac.in/Pubinfo2027/nt241226175350_f354352efab3c64e.pdf) has a different issue date and upload date. Only the revised document is included here. In the future represent supersession explicitly and abstain on unresolved overlap. An upload timestamp cannot resolve a conflict.
+3. The [revised USBAS notice](https://www.ipu.ac.in/Pubinfo2027/nt241226175350_f354352efab3c64e.pdf) has a different issue date and upload date. Only the revised document is included here. Use the supersedes field at approval and flag unresolved overlaps for review. An upload timestamp cannot resolve a conflict.
 4. Static HTML supports a low-cost HTTPX and Beautiful Soup adapter. For future crawling, test one page at a time, revalidate hosts on redirects, limit bytes and concurrency, and keep retries bounded. Use Playwright only for a demonstrated need. Separate scanned PDFs for OCR plus human table review.
 
-## Prototype flow
+## Original prototype flow
+
+The standalone build still uses this approach. See [the current server architecture](README.md#how-the-server-works) for the hybrid pipeline.
 
 ```mermaid
 flowchart LR
@@ -43,7 +45,7 @@ The initial ranking unit is a whole notice. Each summary carries a PDF page. For
 
 `ln(1 + (N − n + 0.5)/(n + 0.5)) × 2.5f / (f + 1.5 × (0.25 + 0.75L/m))`.
 
-Rare terms weigh more. Repetition saturates, limiting the advantage of long notices. Index construction happens once per build. At this scale a linear scan is easier to audit than a vector service. Aliases cannot resolve arbitrary paraphrases. The next retrieval experiment should compare BM25 against an embedding baseline on new reviewed questions.
+Rare terms weigh more. Repetition saturates, limiting the advantage of long notices. Index construction happens once per build. At this scale a linear scan is easier to audit than a vector service. Aliases cannot resolve arbitrary paraphrases. See the [server experiment](docs/EVALUATION.md) for BM25, MiniLM, hybrid and reranked results.
 
 ## Acceptance walkthrough
 
@@ -62,4 +64,4 @@ Rare terms weigh more. Repetition saturates, limiting the advantage of long noti
 
 **Debugging** • For an empty result, inspect tokenization and the scope rules before relaxing any gate. For stale output, compare the bundled index and API data, rebuild, restart and reload. For inaccessible PDFs, mark the evidence unavailable pending review.
 
-**Gate** • Review the proposed source scope and limitations. No automated publication of OCR, deadlines or revisions until individual validation and update tests exist. Suggested commit subject: “Define GGSIPU source contracts and add offline notice prototype”. Phase 2 is the policy-aware ingestion adapter. The portfolio roadmap covers later production work.
+**Gate** • Review the proposed source scope and limitations. No automated publication of OCR, deadlines or revisions until individual validation and update tests exist. Suggested commit subject: “Define GGSIPU source contracts and add offline notice prototype”. Continue with [collection and processing](docs/LESSONS.md) and the [review walkthrough](docs/OPERATIONS.md).

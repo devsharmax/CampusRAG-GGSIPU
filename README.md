@@ -1,38 +1,67 @@
-# CampusRAG · Guru Gobind Singh Indraprastha University
+# CampusRAG · GGSIPU
 
-An independent notice search prototype for GGSIPU students. It searches 11 selected official PDFs uploaded from 9–24 December 2026. It cannot establish current status or complete coverage. Check the original PDF, subsequent revisions and the [relevant university office](https://www.ipu.ac.in/disclaimer.php) before acting.
+A student-facing search and question-answering tool for Guru Gobind Singh Indraprastha University. Ask a question, inspect the cited page, then open the university PDF. This is an independent engineering project. The included collection contains **11 selected notices uploaded 9–24 December 2026**. It does not establish that a schedule is still in force. Check [GGSIPU](https://www.ipu.ac.in/) and the [university disclaimer](https://www.ipu.ac.in/disclaimer.php) before acting.
 
-![Desktop interface](docs/server.png)
+![CampusRAG chat interface](docs/server.png)
 
-## Open it
+## Choose how to run it
 
-Extract the ZIP, then open **CampusRAG.html** in a current browser. All app code, search data and fonts are embedded. No login, model, API key or local server is needed. Internet access is needed to visit the university or open PDFs. The independent illustration is decorative.
+|Mode|Start|Capabilities|
+|---|---|---|
+|Standalone|Open the downloaded **CampusRAG.html** in a browser|Embedded snapshot, local BM25 keyword search, saved notices and category filters. Internet needed for original PDFs.|
+|Docker|Run the setup commands below|React, FastAPI, PostgreSQL, verified neural models, exact cosine + BM25 fusion, streaming, review CLI and optional worker.|
+|Local Python|Follow [development setup](#development-setup)|SQLite by default, optional PostgreSQL, Chroma, Qdrant and constrained LLM.|
 
-Try “When are the revised USAR B.Tech exams?” Follow the second page link to compare the summary to the table. Next ask “What is the MBA counselling date?” The MPO counselling notice must not be used for an MBA question. Use Notice board to browse individual summaries via Source details.
+### Docker quick start
 
-The interface keeps up to 20 chats in memory until reload. Questions are independent. Bookmarks and theme use browser storage where available. If local file storage is disabled, settings last only for the session. Avoid entering personal data.
+Use Python 3.12, Git and Docker Compose v2. Run the commands from the checkout. First startup needs internet access for images, dependencies and roughly 45 MB of checksum-verified model files. No paid API is required.
 
-## Optional Python service
+```bash
+git clone https://github.com/devsharmax/CampusRAG-GGSIPU.git
+cd CampusRAG-GGSIPU
+python tools/configure.py
+docker compose up -d --build
+docker compose ps
+```
 
-Use Python 3.12 in the extracted folder. The FastAPI service serves the same interface. Requests on HTTP use the API with a fallback to the bundled snapshot. Bind to loopback for private development.
+Open [the app](http://127.0.0.1:8317/) or [Swagger](http://127.0.0.1:8317/docs). Check [readiness](http://127.0.0.1:8317/health/ready) while the models load. The setup script creates a local, ignored .env only when absent. Stop with `docker compose down`. Preserve the database and state volumes.
+
+Try **When are the revised USAR B.Tech exams?** Verify both page references. Then ask **When is MBA counselling?** The MPO circular must not be substituted for MBA. Try **होली कब है?** for a supported Hindi query. Answers retain the English evidence. In the notice board, search AP-223, inspect the original and save the notice.
+
+## How the server works
+
+```mermaid
+flowchart LR
+  A[Four GGSIPU listings] --> B[Bounded HTTP worker]
+  B --> C[PDF digest and extraction]
+  C --> D[Review queue]
+  D -->|approved pages only| E[(SQL revisions)]
+  E --> F[BM25 and MiniLM]
+  Q[Question and filters] --> G[Audience and date checks]
+  G --> F
+  F --> H[Rank fusion and optional cross-encoder]
+  H --> J[Reviewed excerpts or optional LLM selection]
+  J --> K[Recheck revision and attach citations]
+  K --> U[FastAPI stream to React]
+```
+
+**Evidence policy.** The model can select numbered passages. It cannot write dates or URLs into the answer. The API assembles text from approved page summaries and resolves links against stored metadata. The default mode extracts evidence without calling a generative model. For the optional local language model see [operations](docs/OPERATIONS.md). The client handles questions independently in offline mode. The server uses the last notice ID for short follow-ups. This is bounded context, not an unrestricted conversational agent.
+
+**Updates.** The scheduler is opt-in. A sync checks the public listings and stages bounded PDF batches for review. An operator must confirm the actual file, applicability, issue date and passage summaries. The API rebuilds its index on the next request after approval. New items can trigger an in-session notice-board badge. See [the operator walkthrough](docs/OPERATIONS.md) before enabling collection.
+
+**Privacy.** The app keeps the last 20 chats in tab memory. Theme, filters and saved IDs use local browser storage when available. Avoid entering personal data. Model calls go only to an explicitly configured endpoint. Logs use IDs, timings, counts and status codes. No private portal login or student results are required.
+
+## Development setup
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
-python -m uvicorn api:app --host 127.0.0.1 --port 8317
+python -m campus.models
+python -m uvicorn api:app --host 127.0.0.1 --port 8317 --no-access-log
 ```
 
-On Windows PowerShell activate with `.venv\Scripts\Activate.ps1`. Open http://127.0.0.1:8317/ or http://127.0.0.1:8317/docs for Swagger. GET /v1/notices returns the snapshot. POST /v1/ask accepts the example below and returns a status of related or unavailable and up to two source records with page summaries. Invalid payloads return 422.
-
-```json
-{"question":"When is the USBAS interview?", "category":"Admissions"}
-```
-
-## Rebuild and verify
-
-Use Node 22.12+ and Python 3.12. The optional environment variable PYTHON selects an interpreter for the builder. Run these commands in a second terminal with the Python environment active.
+PowerShell activation is `.venv\Scripts\Activate.ps1`. Install the Tesseract CLI with English data for scans, or use Docker. Skipping the model command selects lexical search when no encoder is present. The standalone file is bundled. Node 22.12+ is needed only for rebuilding and JS tests.
 
 ```bash
 cd web
@@ -40,18 +69,39 @@ npm ci
 npm test
 npm run build
 cd ..
+python -m unittest discover -s tests -v
+python -m eval.run
 python -m pip install playwright
 python -m playwright install chromium
 python tests/browser.py
 ```
 
-The browser test expects the server running on port 8317. It also loads the standalone HTML in an offline mobile viewport and writes screenshots to docs/. Python and JS tests share 21 small regression cases, one expected top source or abstention per question. Passing those cases is not an estimate of general retrieval accuracy.
+Browser tests expect an unmodified seed database on localhost port 8317. The optional backend tests use `pip install -r requirements-vectors.txt`. Keep test databases separate from your operating database. The evaluation harness uses its own temporary SQL database. The extracted standalone HTML always uses the versioned files in data/, independent of DB updates.
 
-## How it works
+## API examples
 
-- data/notices.json stores the actual titles, PDF URLs, issuing dates where legible, listing upload dates, source paths, file SHA-256 and reviewed page-level summaries. Summaries are paraphrases and may omit details. No personal candidate lists or PDF copies are bundled.
-- data/search.json contains spelling variants, topic anchors and required terms. retrieval.py computes BM25 weights and filters candidates. The frontend uses the same weights embedded at build time. A match indicates related material, never proof of complete coverage.
-- web/src/app.jsx renders the React interface. web/src/search.js provides local search. api.py provides an optional REST interface. The demo has no LLM, learned embeddings, automatic crawling, online refresh, authentication or production storage.
-- Changing a record requires source review, updated search rules and tests, rebuilding the HTML and restarting the service. Original PDF links can change after snapshot creation. If a file changes, quarantine the summary until it is reviewed again.
+```bash
+curl http://127.0.0.1:8317/health/ready
+curl 'http://127.0.0.1:8317/v1/notices?category=Exams&semester=5'
+curl -H 'Content-Type: application/json' -d '{"question":"When is ARD305?","course":"B.Tech"}' http://127.0.0.1:8317/v1/ask
+curl -N -H 'Content-Type: application/json' -d '{"question":"What documents are required?","previous_id":"usbas"}' http://127.0.0.1:8317/v1/ask/stream
+```
 
-Read [Phase 0](PHASE0.md), [GGSIPU Phase 1](PHASE1.md) and the [longer development plan](ROADMAP.md). The plan describes future capabilities. The snapshot is an early prototype for testing requirements.
+|Route|Contract|
+|---|---|
+|GET /health/live, /health/ready|Process check, then generation ID, approved count, latest upload date and last collection result. Readiness does not imply freshness.|
+|GET /v1/notices, /v1/notices/{id}|List with q, category, department, course, semester, year, offset and limit or fetch a single approved notice.|
+|POST /v1/ask|Question of 1–500 characters, optional scope fields and previous_id. Returns related or unavailable, claims, source objects, answer and lookup timestamp.|
+|POST /v1/ask/stream|Newline-delimited JSON. Events are searching, claim, done or error. Sends validated passages, never unverified model tokens.|
+
+The service uses 404 for absent notices, 413 for missing or excessive request length, 422 for invalid fields, 429 for rate limits and 503 for service failures. An evidence gap returns 200 with an unavailable status.
+
+## Project guide
+
+- [Operations, collection, backups and release](docs/OPERATIONS.md)
+- [Evaluation results and limitations](docs/EVALUATION.md) · [Raw measurements](eval/results.json)
+- [Phase 0 lab](PHASE0.md) · [GGSIPU analysis](PHASE1.md) · [Build lessons and troubleshooting](docs/LESSONS.md)
+- [Portfolio, demo script and interview guide](docs/PORTFOLIO.md) · [Mobile screenshot](docs/offline.png)
+- [Original roadmap and cost estimates](ROADMAP.md) describes targets. The implementation and measured results above describe what runs today.
+
+This is a locally tested pilot. Public rollout requires site policy and licensing review, held-out evaluation, tested access controls, resource isolation, monitoring and an institution-approved host. Review PyMuPDF's AGPL/commercial terms, model cards and [frontend notices](THIRD_PARTY.txt) before distribution.
