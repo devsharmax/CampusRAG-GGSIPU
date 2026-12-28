@@ -27,7 +27,7 @@ def pdf():
     with pymupdf.open() as doc:
         doc.new_page().insert_text(
             (30, 60),
-            "Orchid laboratory announcement. Please read the instructions on the next page.",
+            "Orchid laboratory announcement. Please read the instructions on the next page.\nAll attendees should consult the official publication for full instructions.",
         )
         doc.new_page().insert_textbox((30, 60, 440, 350), BODY)
         return doc.tobytes()
@@ -151,14 +151,14 @@ class LiveTest(unittest.TestCase):
             )
 
     def test_revision_during_generation(self):
-        meta = dict(
-            id="orchid",
-            category="Campus",
-            uploaded="2031-03-02",
-            url="https://www.ipu.ac.in/flower.pdf",
-            original=TITLE,
-            listings=[],
-        )
+        meta = {
+            "id": "orchid",
+            "category": "Campus",
+            "uploaded": "2031-03-02",
+            "url": "https://www.ipu.ac.in/flower.pdf",
+            "original": TITLE,
+            "listings": [],
+        }
         self.store.stage(
             meta, "c" * 64, [{"page": 1, "text": BODY}], {}, automatic=True
         )
