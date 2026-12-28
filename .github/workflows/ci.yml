@@ -38,7 +38,7 @@ jobs:
             CampusRAG.html
             eval/results.json
             docs/*.png
-      - run: python tools/configure.py && docker compose config -q && docker build -t campus:test .
+      - run: python tools/configure.py --skip-model && docker compose config -q && docker build -t campus:test .
   release:
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
     needs: test

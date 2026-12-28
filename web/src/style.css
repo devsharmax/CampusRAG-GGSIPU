@@ -747,3 +747,17 @@ iframe {
     min-height: 63px;
   }
 }
+.generated {
+  font-size: 17px;
+  line-height: 1.6;
+  margin: 10px 0 14px;
+  overflow-wrap: anywhere;
+}
+.fallback {
+  color: var(--sub);
+  margin: 8px 0;
+}
+article,
+.details {
+  overflow-wrap: anywhere;
+}

@@ -28,12 +28,26 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp@sha256:997afcc08f53e946733e60c3677171103c47cd0d588b68375f30eca3978a5647
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ./runtime/generator/qwen.gguf
+        target: /models/qwen.gguf
+        read_only: true
+        bind:
+          create_host_path: false
+    command: ["-m", "/models/qwen.gguf", "-a", "qwen2.5:0.5b", "--host", "0.0.0.0", "--port", "8080", "-c", "4096", "-np", "1", "-t", "2"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
   api:
     <<: *base
     environment:
       <<: *env
       REQUESTS_PER_MINUTE: ${REQUESTS_PER_MINUTE:-60}
-      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://llm:8080/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-qwen2.5:0.5b}
     command:
       - sh
@@ -49,8 +63,7 @@ services:
       retries: 3
   worker:
     <<: *base
-    profiles: ["sync"]
-    command: ["python","-m","campus.cli","schedule","--hours","6","--limit","8"]
+    command: ["python","-m","campus.cli","schedule","--hours","${SYNC_HOURS:-1}","--limit","8","--auto-index"]
 volumes:
   state:
   pg:

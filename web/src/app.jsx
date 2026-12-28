@@ -94,6 +94,7 @@ function Link({ href, children }) {
 function App() {
   const [catalog, setCatalog] = useState(connected ? [] : snapshot);
   const [failed, setFailed] = useState(false);
+  const [sync, setSync] = useState(null);
   const [prefs, setPrefs] = persist("filters", {});
   const [pending, setPending] = useState([]);
   const [preview, setPreview] = useState(false);
@@ -117,6 +118,11 @@ function App() {
   async function refresh() {
     try {
       const next = await loadCatalog();
+      if (connected)
+        fetch("/health/ready", { signal: AbortSignal.timeout(8000) })
+          .then((r) => (r.ok ? r.json() : null))
+          .then(setSync)
+          .catch(() => setSync(null));
       setFailed(false);
       setCatalog((old) => {
         if (
@@ -136,7 +142,7 @@ function App() {
   useEffect(() => {
     if (!connected) return;
     refresh();
-    const timer = setInterval(refresh, 120000);
+    const timer = setInterval(refresh, 60000);
     return () => clearInterval(timer);
   }, []);
   const fields = ["department", "course", "semester", "year"];
@@ -270,7 +276,17 @@ function App() {
       clearTimeout(timer);
     }
     if (controller.current !== handle) return;
+    if (
+      connected &&
+      data?.sources?.some(
+        (d) => !catalog.some((x) => x.id === d.id && x.sha256 === d.sha256),
+      )
+    )
+      await refresh();
+    if (controller.current !== handle) return;
     const turn = {
+      generated: data?.usage?.engine === "generated" ? data.answer : null,
+      fallback: data?.usage?.fallback,
       text,
       results: data?.sources || [],
       claims: data?.claims,
@@ -302,6 +318,12 @@ function App() {
           {d.label}
           <ChevronRight size={17} />
         </button>
+        {d.automatic && (
+          <small>
+            Auto-indexed {d.ocr ? "with OCR" : "from PDF"} · {d.indexed_pages}{" "}
+            of {d.page_count} pages searchable. Check the original.
+          </small>
+        )}
         {expanded &&
           (claims?.length
             ? claims.map((c) => ({ page: c.page, summary: c.text }))
@@ -500,15 +522,17 @@ function App() {
                 Ask about <span>GGSIPU</span>
               </h1>
               <p className="sub">
-                Search {catalog.length} reviewed notices and check the original
-                PDF pages.
+                Search {catalog.length} university notices and check the
+                original PDF pages.
               </p>
               {composer}
               <h3>Try asking</h3>
               <div className="ideas">
                 {(cat === "All"
                   ? [
-                      topics[0],
+                      catalog.some((d) => d.id === "usar")
+                        ? topics[0]
+                        : [CalendarDays, "Show all exam notices"],
                       [GraduationCap, "When are the Ph.D. interviews?"],
                       [FileText, "Show all notices"],
                       [ClipboardCheck, "List all deadlines"],
@@ -541,7 +565,19 @@ function App() {
           ) : page === 0 ? (
             <div className="content talks">
               {chat.turns.map(
-                ({ text, results, cat, claims, error, mode }, i) => (
+                (
+                  {
+                    text,
+                    results,
+                    cat,
+                    claims,
+                    error,
+                    mode,
+                    generated,
+                    fallback,
+                  },
+                  i,
+                ) => (
                   <div key={i}>
                     <div className="bubble">
                       {text}
@@ -553,12 +589,28 @@ function App() {
                         {error
                           ? "Couldn’t verify the answer"
                           : results.length
-                            ? "From the reviewed notices"
+                            ? generated
+                              ? "AI answer"
+                              : "From the notices"
                             : "No verified match"}
                       </strong>
                     </div>
                     {results.length ? (
                       <>
+                        {generated &&
+                          results.every((d) =>
+                            catalog.some(
+                              (x) => x.id === d.id && x.sha256 === d.sha256,
+                            ),
+                          ) && <p className="generated">{generated}</p>}
+                        {fallback && (
+                          <p className="fallback">
+                            {fallback === "model_unavailable"
+                              ? "The AI service is unavailable."
+                              : "I couldn’t verify the AI response."}{" "}
+                            Showing the source text below.
+                          </p>
+                        )}
                         <small>
                           {results.length}{" "}
                           {results.length === 1 ? "notice" : "notices"} ·{" "}
@@ -605,7 +657,7 @@ function App() {
               <h2>{pages[page]}</h2>
               <p>
                 {page === 1
-                  ? "Browse reviewed notices by upload date. Filters are saved on this device."
+                  ? "Browse notices by upload date. Filters are saved on this device."
                   : "Bookmarks are stored in this browser."}
               </p>
               <div className="find">
@@ -660,7 +712,7 @@ function App() {
                     {p.text} <Link href={p.url}>p. {p.page}</Link>
                   </p>
                 ))
-              : "Searching reviewed passages…"}
+              : "Searching notices…"}
           </div>
         )}
         {page === 0 && chat && <div className="content bottom">{composer}</div>}
@@ -668,7 +720,21 @@ function App() {
           <ShieldCheck size={15} />
           <button onClick={() => show("sources")}>
             {catalog.length} notices ·{" "}
-            {connected ? "Reviewed collection" : "Offline snapshot"}
+            {connected
+              ? sync?.collection?.at
+                ? sync.collection.value?.errors
+                  ? "Sync needs attention"
+                  : "Checked " +
+                    new Date(sync.collection.at).toLocaleString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    }) +
+                    " IST"
+                : "Server collection"
+              : "Offline snapshot"}
           </button>
           <span>Independent project. Verify updates with GGSIPU.</span>
         </footer>
@@ -700,12 +766,28 @@ function App() {
                   This independent student project searches {catalog.length}{" "}
                   selected PDFs from Guru Gobind Singh Indraprastha University.{" "}
                   {connected
-                    ? "New and changed documents require review before publication."
+                    ? "The server indexes readable public notices and holds uncertain documents for review."
                     : "This standalone snapshot covers uploads from 9–25 December 2026."}
                 </p>
+                {connected && sync && (
+                  <p>
+                    {sync.automatic_count} automatically indexed notices in this
+                    collection.{" "}
+                    {sync.collection?.at
+                      ? "Last collection attempt on " +
+                        new Date(sync.collection.at).toLocaleString("en-IN", {
+                          timeZone: "Asia/Kolkata",
+                        }) +
+                        " IST."
+                      : "No completed collection run recorded."}{" "}
+                    {sync.collection?.value?.errors
+                      ? "Some sources could not be checked."
+                      : ""}
+                  </p>
+                )}
                 <p>
-                  Results are reviewed summaries, and may cover only part of a
-                  notice. Confirm current details with the university.
+                  Answers can cover only part of a notice. Confirm current
+                  details against the cited page before acting.
                 </p>
                 {Object.entries(listings).map(([k, v]) => (
                   <Link key={v} href={"https://www.ipu.ac.in/" + v}>

@@ -1,6 +1,8 @@
 """Isolated PDF worker. Stdout is a JSON page list for the review queue."""
 
 import contextlib
+import csv
+import io
 import json
 import re
 import subprocess
@@ -23,20 +25,31 @@ def pages(path):
             body = clean(page.get_text(sort=True))
             ocr = len(re.sub(r"\W", "", body)) < 70
             tables = []
+            confidence = 100
             if ocr:
                 factor = min(2.5, 2200 / max(page.rect.width, page.rect.height))
                 pix = page.get_pixmap(
                     matrix=fitz.Matrix(factor, factor), colorspace=fitz.csGRAY
                 )
-                body = clean(
-                    subprocess.run(
-                        ["tesseract", "stdin", "stdout", "-l", "eng"],
-                        input=pix.tobytes("png"),
-                        capture_output=True,
-                        timeout=28,
-                        check=True,
-                    ).stdout.decode()
-                )
+                tsv = subprocess.run(
+                    ["tesseract", "stdin", "stdout", "-l", "eng", "tsv"],
+                    input=pix.tobytes("png"),
+                    capture_output=True,
+                    timeout=28,
+                    check=True,
+                ).stdout.decode()
+                lines = {}
+                scores = []
+                for word in csv.DictReader(
+                    io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE
+                ):
+                    if word["level"] != "5" or not word["text"]:
+                        continue
+                    key = (word["block_num"], word["par_num"], word["line_num"])
+                    lines.setdefault(key, []).append(word["text"])
+                    scores.append(float(word["conf"]))
+                confidence = round(sum(scores) / max(1, len(scores)), 1)
+                body = clean("\n".join(" ".join(words) for words in lines.values()))
             else:
                 try:
                     tables = [t.extract() for t in page.find_tables().tables]
@@ -44,7 +57,14 @@ def pages(path):
                     pass
             dates = re.findall(r"\b\d{1,2}[-./]\d{1,2}[-./]\d{2,4}\b", body)
             out.append(
-                dict(page=n + 1, text=body[:20000], ocr=ocr, tables=tables, dates=dates)
+                dict(
+                    page=n + 1,
+                    text=body[:20000],
+                    ocr=ocr,
+                    confidence=confidence,
+                    tables=tables,
+                    dates=dates,
+                )
             )
     if len(out) > 2:
         lines = [p["text"].splitlines() for p in out]

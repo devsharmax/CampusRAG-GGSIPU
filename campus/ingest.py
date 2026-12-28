@@ -27,7 +27,7 @@ FEEDS = {
 }
 AGENT = "CampusRAG/1.0"
 SKIP = re.compile(
-    r"enrol+ment|roll no|shortlist|viva voce|list of (?:applicants|candidates)|exempted candidates|placement drive|result of|duty chart|transfer/posting",
+    r"enrol+ment|roll no|shortlist|viva voce|list of (?:applicants|candidates)|exempted candidates|placement drive|result of|duty chart|transfer/posting|oral examination/evaluation|interview for the post|status of application|withdrawal refund order|refund of balance fee|ph[.]?d[.]? notification|empanelment of|held in (?:january|february|march|april|may|june|july|august|september|october|november|december)",
     re.I,
 )
 KNOWN = {d["url"]: d["id"] for d in SEEDS}
@@ -131,9 +131,16 @@ def extract(file):
     return json.loads(output.stdout)
 
 
-def sync(store, client, limit=4, pages=1):
+def sync(store, client, limit=4, pages=1, *, automatic=False):
     totals = dict(
-        found=0, downloaded=0, pending=0, unchanged=0, blocked=0, missing=0, errors=0
+        found=0,
+        downloaded=0,
+        indexed=0,
+        pending=0,
+        unchanged=0,
+        blocked=0,
+        missing=0,
+        errors=0,
     )
     links = {}
     for feed, category in FEEDS.items():
@@ -179,7 +186,18 @@ def sync(store, client, limit=4, pages=1):
                 }
             )
     # At least one slot for revalidation if there is prior data.
-    fresh = [m for m in queue if m["url"] not in old]
+    fresh = sorted(
+        (m for m in queue if m["url"] not in old),
+        key=lambda m: m["uploaded"],
+        reverse=True,
+    )
+    if automatic:
+        # Do not backfill expired material ahead of current notices.
+        from .store import PUBLIC_WINDOW
+
+        active = store.public()
+        if len(active) >= PUBLIC_WINDOW:
+            fresh = [m for m in fresh if m["uploaded"] >= active[-1]["uploaded"]]
     known = sorted(
         (
             m
@@ -244,7 +262,7 @@ def sync(store, client, limit=4, pages=1):
                 if not cache.exists():
                     cache.write_text(json.dumps(extract(file)))
                 parsed = json.loads(cache.read_text())
-            totals[store.stage(m, digest, parsed, headers)] += 1
+            totals[store.stage(m, digest, parsed, headers, automatic=automatic)] += 1
         except Exception as exc:
             totals["errors"] += 1
             logging.warning(
@@ -253,12 +271,12 @@ def sync(store, client, limit=4, pages=1):
     return totals
 
 
-def run(store, limit, pages):
+def run(store, limit, pages, automatic=False):
     try:
         with httpx.Client(
             headers={"User-Agent": AGENT}, timeout=25, follow_redirects=False
         ) as h:
-            report = sync(store, Client(h), limit, pages)
+            report = sync(store, Client(h), limit, pages, automatic=automatic)
     except Exception as exc:
         store.log({"errors": 1, "failure": type(exc).__name__})
         raise

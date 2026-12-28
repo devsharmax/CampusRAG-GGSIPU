@@ -26,6 +26,7 @@ from sqlalchemy import (
 from retrieval import DATA, NOTICES
 
 from .models import HOME
+from .automatic import automatic_document
 
 SCOPE = json.loads((DATA / "scope.json").read_text())
 SEEDS = [{**d, **SCOPE[d["id"]]} for d in NOTICES]
@@ -168,7 +169,7 @@ class Store:
             )
             return dict(row) if row else None
 
-    def stage(self, meta, digest, pages, headers):
+    def stage(self, meta, digest, pages, headers, *, automatic=False):
         with self.db.begin() as c:
             self.lock(c)
             row = self.get(c, meta["id"])
@@ -214,6 +215,26 @@ class Store:
                 "seen": now(),
                 "headers": headers,
             }
+            # Never override a previous manual decision, conflict or duplicate.
+            # The extracted pages, digest and searchable revision commit together.
+            if (
+                automatic
+                and not related
+                and (row is None or row["doc"].get("automatic"))
+            ):
+                public = automatic_document(obj["doc"], pages)
+                if public:
+                    self.write(
+                        c,
+                        meta["id"],
+                        {
+                            **obj,
+                            "doc": public,
+                            "status": "approved",
+                            "indexed_at": now(),
+                        },
+                    )
+                    return "indexed"
             self.write(c, meta["id"], obj)
             return "pending"
 

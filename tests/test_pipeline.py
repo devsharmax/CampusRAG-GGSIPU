@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from api import allowed, app
 from campus.engine import Index, Service, period, rrf
-from campus.generate import compose
+from campus.generate import generate
 from campus.ingest import BASE, Client, extract, parse
 from campus.models import ENC, paths
 from campus.store import SEEDS, Review, Store
@@ -125,7 +125,7 @@ class Pipeline(unittest.TestCase):
             request.return_value.json.return_value = {
                 "choices": [{"message": {"content": '{"evidence":[99]}'}}]
             }
-            self.assertEqual(compose("question", ["safe"])[0], [0])
+            self.assertIsNone(generate("question", ["safe"])[0])
 
     def test_rank(self):
         self.assertEqual(rrf([1, 2, 3], [2, 4, 1])[0], 2)

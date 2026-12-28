@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from campus.engine import Service, scope
 from campus.store import Store
+from campus.generate import endpoint
 from retrieval import ROOT, tokenize
 
 app = FastAPI(
@@ -124,6 +125,8 @@ def ready():
         "mode": idx.mode,
         "updated": max(d["uploaded"] for d in idx.docs),
         "collection": db.last(),
+        "automatic_count": sum(1 for d in idx.docs if d.get("automatic")),
+        "generation_configured": bool(endpoint()),
         "vector_store": idx.vectors.backend if idx.vectors else None,
     }
 

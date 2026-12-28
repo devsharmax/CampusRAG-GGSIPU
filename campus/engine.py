@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from retrieval import CONFIG, build_index, tokenize
 
-from .generate import compose
+from .generate import generate, focus_words, question_focus
 from .models import ENC, RANK, paths
 from .store import generation
 from .vectors import Vectors, predict, windows
@@ -275,6 +275,17 @@ class Index:
             match = terms.intersection(
                 CONFIG["topics"].get(key, doc["keywords"].lower()).split()
             )
+            if not raw and doc.get("automatic") and not prior_doc:
+                # New documents have no curated topic map. Do not match a generic
+                # "exam" or "admission" word across unrelated programmes.
+                anchors = terms.intersection(self.weights[key]) - set(
+                    "exam admission deadline interview datesheet time venue documents revised course schedule".split()
+                )
+                if not anchors:
+                    continue
+                match = (
+                    bool(anchors & set(doc["keywords"].split())) or len(anchors) >= 2
+                )
             if not raw and not (
                 match
                 or (
@@ -364,7 +375,7 @@ class Service:
                 "status": "related",
                 "sources": sources,
                 "claims": claims,
-                "mode": "reviewed collection",
+                "mode": "notice collection",
                 "version": idx.version,
                 "answer": "\n".join(c["text"] for c in claims),
             }
@@ -408,11 +419,50 @@ class Service:
                 "version": idx.version,
                 "period": [x.isoformat() for x in temporal],
             }
-        # Only let the generator choose within the winning reviewed document.
-        ranked = [pos] + [i for i in range(len(top["passages"])) if i != pos]
-        passages = [top["passages"][i] for i in ranked[:5]]
-        chosen, usage = compose(question, [p["summary"] for p in passages])
-        keep = sorted({0, *chosen})
+        # Rank within the winning document too. A later PDF page can outrank
+        # the introduction even when the first five passages are unrelated.
+        query_terms = set(tokenize(rewrite(question)))
+
+        focus = question_focus(question)
+
+        def passage_score(i):
+            body = top["passages"][i]["summary"]
+            pterms = set(tokenize(body))
+            matched = pterms & query_terms
+            if not matched:
+                return 0
+            return (
+                len(matched)
+                + 2 * len(focus & focus_words(body))
+                + sum(idx.weights[top["id"]].get(t, 0) for t in matched) / 10
+            )
+
+        rest = sorted(
+            (i for i in range(len(top["passages"])) if i != pos),
+            key=passage_score,
+            reverse=True,
+        )
+        if top.get("automatic"):
+            pool = [pos, *rest]
+            if focus:
+                focused = [
+                    i
+                    for i in pool
+                    if focus & focus_words(top["passages"][i]["summary"])
+                    and passage_score(i) > 0
+                ]
+                if focused:
+                    pool = focused
+            pool.sort(key=passage_score, reverse=True)
+            pos = pool[0]
+            rest = [
+                i
+                for i in pool[1:]
+                if passage_score(i) >= max(1, passage_score(pos) * 0.8)
+            ][:2]
+        ranked = [pos, *rest[:4]]
+        passages = [top["passages"][i] for i in ranked]
+        keep = [0]
         # A question naming a specific paper must include the row with that code.
         codes = {
             t for t in tokenize(question) if re.fullmatch(r"(?:[a-z]{2,})?\d{3}", t)
@@ -420,9 +470,8 @@ class Service:
         for i, p in enumerate(passages):
             if codes.intersection(tokenize(p["summary"])):
                 keep = sorted({*keep, i})
-        if not codes and usage["engine"] == "extractive":
+        if not codes:
             keep = list(range(len(passages)))
-        query_terms = set(tokenize(rewrite(question)))
         selectors = top.get("passage_terms", {})
         scores = [
             len(query_terms.intersection(selectors.get(str(p["page"]), [])))
@@ -440,6 +489,7 @@ class Service:
             )
             for i in keep
         ]
+        answer, usage = generate(question, [claim["text"] for claim in claims])
         if generation(self.store.public()) != idx.version:
             return no
         sources = [top]
@@ -451,7 +501,7 @@ class Service:
             "status": "related",
             "sources": sources,
             "claims": claims,
-            "answer": "\n".join(p["text"] for p in claims),
+            "answer": answer or "\n".join(p["text"] for p in claims),
             "mode": idx.mode,
             "usage": usage,
             "version": idx.version,

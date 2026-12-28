@@ -29,13 +29,18 @@ def main():
     p.add_argument("--limit", type=int, default=4)
     p.add_argument("--pages", type=int, default=1)
     p.add_argument("--hours", type=int, default=6)
+    p.add_argument(
+        "--auto-index",
+        action="store_true",
+        help="Make safe new page excerpts searchable immediately",
+    )
     args = p.parse_args()
     store = Store()
     if args.action in ("sync", "schedule"):
         if not (1 <= args.limit <= 100 and 1 <= args.pages <= 10 and args.hours >= 1):
             p.error("Use 1–100 PDFs, 1–10 pages and at least one hour.")
         if args.action == "sync":
-            if run(store, args.limit, args.pages)["errors"]:
+            if run(store, args.limit, args.pages, args.auto_index)["errors"]:
                 raise SystemExit(1)
         else:
             from datetime import datetime, timezone
@@ -46,7 +51,7 @@ def main():
             scheduler.add_job(
                 run,
                 "interval",
-                args=[store, args.limit, args.pages],
+                args=[store, args.limit, args.pages, args.auto_index],
                 hours=args.hours,
                 next_run_time=datetime.now(timezone.utc),
                 max_instances=1,
