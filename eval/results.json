@@ -1,48 +1,48 @@
 {
-  "generation": "d26762e2fd981e967d6e",
-  "question_count": 40,
+  "generation": "6d6d9067abd2e1d10b97",
+  "question_count": 64,
   "ranking": {
     "lexical": {
       "precision@5": 0.2,
       "recall@5": 1,
-      "MRR": 0.9815,
-      "NDCG@5": 0.9863,
-      "median_ms": 0.09
+      "MRR": 0.9511,
+      "NDCG@5": 0.9636,
+      "median_ms": 0.35
     },
     "dense": {
-      "precision@5": 0.2,
-      "recall@5": 1,
-      "MRR": 0.9259,
-      "NDCG@5": 0.9442,
-      "median_ms": 1.86
+      "precision@5": 0.187,
+      "recall@5": 0.9348,
+      "MRR": 0.9002,
+      "NDCG@5": 0.9027,
+      "median_ms": 2.95
     },
     "hybrid": {
       "precision@5": 0.2,
       "recall@5": 1,
-      "MRR": 1.0,
-      "NDCG@5": 1.0,
-      "median_ms": 1.84
+      "MRR": 0.9529,
+      "NDCG@5": 0.9651,
+      "median_ms": 2.16
     },
     "reranked": {
       "precision@5": 0.2,
       "recall@5": 1,
-      "MRR": 1.0,
-      "NDCG@5": 1.0,
-      "median_ms": 107.9
+      "MRR": 0.9674,
+      "NDCG@5": 0.9759,
+      "median_ms": 281.11
     }
   },
   "chunk_sweep": {
     "40/8": {
-      "count": 22,
-      "top1": 0.9259
+      "count": 69,
+      "top1": 0.8913
     },
     "80/0": {
-      "count": 18,
-      "top1": 1
+      "count": 49,
+      "top1": 0.913
     },
     "120/18": {
-      "count": 18,
-      "top1": 1
+      "count": 48,
+      "top1": 0.913
     }
   },
   "policy": {
@@ -53,8 +53,8 @@
     "citation_target_page": 1,
     "verbatim_reviewed_claim": 1,
     "temporal_case_hit": 1,
-    "median_ms": 4.21,
-    "p95_ms": 10.0,
+    "median_ms": 5.18,
+    "p95_ms": 9.64,
     "usd_per_query": 0.0,
     "failures": []
   }

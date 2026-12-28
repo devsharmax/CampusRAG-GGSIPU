@@ -1,4 +1,5 @@
 """Run from the project root after starting the local FastAPI app."""
+
 from pathlib import Path
 import shutil
 from playwright.sync_api import sync_playwright, expect
@@ -16,7 +17,7 @@ with sync_playwright() as p:
             page.set_content(Path("CampusRAG.html").read_text(encoding="utf-8"))
         page.set_default_timeout(3500)
         expect(page.locator("h1")).to_contain_text("GGSIPU")
-        expect(page.locator("footer")).to_contain_text("11 notices")
+        expect(page.locator("footer")).to_contain_text("30 notices")
         page.evaluate("document.fonts.ready")
         page.screenshot(path=f"docs/{mode}.png")
         page.get_by_text("When are the revised USAR B.Tech exams?").click()
@@ -27,7 +28,9 @@ with sync_playwright() as p:
         page.get_by_text("Source details", exact=True).click()
         expect(page.locator("dialog")).to_contain_text("Issued 8 Dec 2026")
         page.get_by_label("Close", exact=True).click()
-        page.get_by_label("Question", exact=True).fill("What is the MBA counselling date?")
+        page.get_by_label("Question", exact=True).fill(
+            "What is the MBA counselling date?"
+        )
         page.get_by_label("Question", exact=True).press("Enter")
         expect(page.get_by_text("No verified match")).to_be_visible()
         if width < 780:
@@ -41,6 +44,19 @@ with sync_playwright() as p:
         expect(page.locator("article")).to_have_count(1)
         page.get_by_label("Change theme").click()
         expect(page.locator(".dark")).to_be_visible()
+        page.get_by_label("Search notices").fill("")
+        expect(page.locator("article")).to_have_count(30)
+        page.get_by_label("Search notices").fill("PES 901")
+        expect(page.locator("article")).to_have_count(1)
+        if width < 780:
+            page.get_by_label("Toggle sidebar").click()
+        page.get_by_text("Ask CampusRAG", exact=True).first.click()
+        page.get_by_label("Question", exact=True).fill("When is PES 901?")
+        page.get_by_label("Question", exact=True).press("Enter")
+        expect(page.locator("article").last).to_contain_text("24 December 2026")
+        page.get_by_label("Question", exact=True).fill("Show the last 30 notices")
+        page.get_by_label("Question", exact=True).press("Enter")
+        expect(page.locator(".talks>div").last.locator("article")).to_have_count(30)
         assert not errors, errors
         print(mode, "passed")
         page.close()

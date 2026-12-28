@@ -1,0 +1,87 @@
+"""Exercise the complete snapshot and rolling read window without changing live state."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from campus.engine import Service
+from campus.store import SEEDS, Store
+from retrieval import ROOT
+
+
+class WindowTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.store = Store("sqlite:///" + str(Path(tmp.name) / "window.db"))
+        self.addCleanup(self.store.db.dispose)
+        self.service = Service(self.store)
+        self.service.mode = "lexical"
+
+    def test_every_notice_has_a_cited_answer(self):
+        cases = json.loads((ROOT / "eval/cases.json").read_text())
+        touched = set()
+        for q, target, page, expected in cases:
+            with self.subTest(question=q):
+                a = self.service.ask(q, {})
+                if not target:
+                    self.assertFalse(a["claims"])
+                    continue
+                self.assertEqual(a["sources"][0]["id"], target)
+                self.assertTrue(
+                    any(
+                        c["source_id"] == target
+                        and c["page"] == page
+                        and expected in c["text"]
+                        and c["url"] == a["sources"][0]["url"] + "#page=" + str(page)
+                        for c in a["claims"]
+                    )
+                )
+                touched.add(target)
+        self.assertEqual(touched, {d["id"] for d in SEEDS})
+        self.assertEqual(len(touched), 30)
+        self.assertEqual(len({d["sha256"] for d in SEEDS}), 30)
+
+    def test_collections(self):
+        for query in (
+            "Show all notices",
+            "last 30 notices",
+            "Summarize the past 30 notices",
+        ):
+            result = self.service.ask(query, {})
+            self.assertEqual(result["sources"], self.store.public())
+            self.assertEqual(len({c["source_id"] for c in result["claims"]}), 30)
+        interviews = self.service.ask("When are the Ph.D. interviews?", {})["sources"]
+        self.assertEqual(
+            {d["department"] for d in interviews},
+            {"USLLS", "USE", "USMS", "USARD", "USAP", "USBAS"},
+        )
+        self.assertFalse(
+            self.service.ask("List all interviews", {"category": "Exams"})["claims"]
+        )
+        deadlines = self.service.ask("List all deadlines", {})
+        self.assertEqual(
+            deadlines["sources"], [d for d in self.store.public() if d.get("deadlines")]
+        )
+        self.assertFalse(
+            self.service.ask("Show all notices for MBA hostel fees", {})["sources"]
+        )
+
+    def test_new_approval_moves_window_without_erasing_history(self):
+        before = self.service.ask("Show all notices", {})["sources"]
+        old = before[-1]
+        future = {
+            **old,
+            "id": "fixture",
+            "uploaded": "2030-01-01",
+            "url": "https://www.ipu.ac.in/fixture.pdf",
+            "sha256": "a" * 64,
+        }
+        with self.store.db.begin() as c:
+            self.store.write(c, "fixture", {"doc": future, "status": "approved"})
+        after = self.service.ask("Show all notices", {})["sources"]
+        self.assertEqual(after, [future, *before[:-1]])
+        self.assertEqual(len(self.store.rows()), 31)
+        self.store.block("fixture", "withdrawn")
+        self.assertEqual(self.service.ask("Show all notices", {})["sources"], before)

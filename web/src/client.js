@@ -1,7 +1,6 @@
-import { docs, localResults, tokens } from "./search";
-import scope from "../../data/scope.json" with { type: "json" };
+import { snapshot, localResults, localClaims } from "./search";
 export const connected = ["https:", "http:"].includes(location.protocol);
-export const snapshot = docs.map((d) => ({ ...d, ...scope[d.id] }));
+export { snapshot };
 export function eligible(d, filters) {
   return Object.entries(filters).every(
     ([k, v]) =>
@@ -26,12 +25,15 @@ export async function requestAnswer(
   signal,
   progress,
 ) {
-  if (!connected)
-    return {
-      sources: localResults(question, category, INDEX)
-        .map((d) => snapshot.find((x) => x.id === d.id))
-        .filter((d) => eligible(d, filters)),
-    };
+  if (!connected) {
+    const sources = localResults(
+      question,
+      category,
+      INDEX,
+      snapshot.filter((d) => eligible(d, filters)),
+    );
+    return { sources, claims: localClaims(question, sources) };
+  }
   const r = await fetch("/v1/ask/stream", {
     method: "POST",
     signal,

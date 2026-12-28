@@ -13,50 +13,41 @@ from .models import ENC, RANK, paths
 from .store import generation
 from .vectors import Vectors, predict, windows
 
-HINDI = {
-    "यूएसबीएएस": "usbas",
-    "प्रवेश परीक्षा": "entrance exam",
-    "बी.टेक": "btech",
-    "यूएसएआर": "usar",
-    "फीस": "fee",
-    "छात्रवृत्ति": "scholarship",
-    "छात्रावास": "hostel",
-    "परिणाम": "results",
-    "तारीख": "date",
-    "डेटशीट": "datesheet",
-    "अगले सप्ताह": "next week",
-    "अगले हफ्ते": "next week",
-    "आज": "today",
-    "कल": "tomorrow",
-    "छुट्टियां": "holidays",
-    "छुट्टियाँ": "holidays",
-    "छुट्टी": "holiday",
-    "दीवाली": "diwali",
-    "दिवाली": "diwali",
-    "होली": "holi",
-    "परीक्षाएं": "exams",
-    "परीक्षा": "exam",
-    "साक्षात्कार": "interview",
-    "इंटरव्यू": "interview",
-    "आंतरिक अंक": "internal marks",
-    "अंतिम तिथि": "deadline",
-    "काउंसलिंग": "counselling",
-    "प्रवेश": "admission",
-    "वेबिनार": "webinar",
-    "बीटेक": "btech",
-    "दस्तावेज": "documents",
-    "समय": "timing",
-}
-
 
 def rewrite(q):
     q = q.lower()
-    q = re.sub(r"\bcontinuous evaluation\b", "internal marks", q)
-    q = re.sub(r"\binformation resources centre\b", "library webinar", q)
-    q = re.sub(r"\bnational eligibility test\b", "ugcnet", q)
-    for hi, en in HINDI.items():
+    for phrase, replacement in CONFIG["rewrite"].items():
+        q = re.sub(r"\b" + re.escape(phrase) + r"\b", replacement, q)
+    for hi, en in CONFIG["translations"].items():
         q = q.replace(hi, " " + en + " ")
     return q.strip()
+
+
+def collection_query(question):
+    """Only enumerated list requests can bypass single-notice ranking."""
+    text = re.sub(r"\bph[ .-]*d\.?", "phd", question.lower())
+    text = re.sub(r"\s+", " ", text).strip(" ?!.")
+    text = re.sub(CONFIG["listPrefix"], "", text)
+    return next(
+        (
+            key
+            for key, pattern in CONFIG["collections"].items()
+            if re.fullmatch(pattern, text)
+        ),
+        None,
+    )
+
+
+def listed(doc, kind):
+    if kind == "notices":
+        return True
+    if kind == "deadlines":
+        return bool(doc.get("deadlines"))
+    if kind == "interviews":
+        return doc.get("course") == "Ph.D." and "interview" in tokenize(
+            doc["label"] + " " + doc["keywords"]
+        )
+    return doc["category"].lower() == kind
 
 
 def period(q, today):
@@ -175,6 +166,15 @@ class Index:
         eligible = []
         for i, (doc, j, t) in enumerate(self.chunks):
             key = doc["id"]
+            # Distinguish an entrance test from counselling for the same programme.
+            if (
+                not raw
+                and {"mpo", "cet"} <= terms
+                and "counselling" not in terms
+                and "eligibility" not in terms
+                and "exam" not in self.weights[key]
+            ):
+                continue
             if not scope(doc, filters) or (prior_doc and key != prior):
                 continue
             if when:
@@ -329,7 +329,6 @@ class Service:
 
     def ask(self, question, filters, prior=None):
         idx = self.get()
-        results = idx.search(question, filters, prior)
         no = {
             "status": "unavailable",
             "sources": [],
@@ -337,6 +336,39 @@ class Service:
             "answer": "No verified match in the reviewed collection. Check the official listings.",
             "mode": idx.mode,
         }
+        kind = collection_query(question)
+        if kind:
+            sources = [d for d in idx.docs if scope(d, filters) and listed(d, kind)]
+            claims = []
+            for doc in sources:
+                rows = {
+                    j
+                    for day in doc.get("deadlines", [])
+                    for j in doc.get("date_rows", {}).get(day, [])
+                }
+                for j, passage in enumerate(doc["passages"]):
+                    if kind == "deadlines" and rows and j not in rows:
+                        continue
+                    claims.append(
+                        dict(
+                            text=passage["summary"],
+                            source_id=doc["id"],
+                            page=passage["page"],
+                            url=doc["url"] + "#page=" + str(passage["page"]),
+                        )
+                    )
+            if not claims or generation(self.store.public()) != idx.version:
+                return no
+            return {
+                **no,
+                "status": "related",
+                "sources": sources,
+                "claims": claims,
+                "mode": "reviewed collection",
+                "version": idx.version,
+                "answer": "\n".join(c["text"] for c in claims),
+            }
+        results = idx.search(question, filters, prior)
         if not results:
             return no
         top, pos = results[0]
@@ -346,7 +378,7 @@ class Service:
         if temporal:
             sources = []
             claims = []
-            for doc, position in results[:6]:
+            for doc, position in results:
                 sources.append(doc)
                 date_index = doc.get("date_rows", {})
                 relevant = {
@@ -388,21 +420,17 @@ class Service:
         for i, p in enumerate(passages):
             if codes.intersection(tokenize(p["summary"])):
                 keep = sorted({*keep, i})
-        if (
-            len(passages) <= 2
-            and not codes
-            and (usage["engine"] == "extractive" or top.get("passage_terms"))
-        ):
+        if not codes and usage["engine"] == "extractive":
             keep = list(range(len(passages)))
-        query_terms = set(tokenize(question))
+        query_terms = set(tokenize(rewrite(question)))
         selectors = top.get("passage_terms", {})
-        matched = [
-            i
-            for i, p in enumerate(passages)
-            if query_terms.intersection(selectors.get(str(p["page"]), []))
+        scores = [
+            len(query_terms.intersection(selectors.get(str(p["page"]), [])))
+            for p in passages
         ]
-        if matched:
-            keep = matched
+        if max(scores):
+            keep = [i for i, score in enumerate(scores) if score == max(scores)]
+        keep.sort(key=lambda i: ranked[i])
         claims = [
             dict(
                 text=passages[i]["summary"],

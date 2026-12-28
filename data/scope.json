@@ -182,5 +182,423 @@
         1
       ]
     }
+  },
+  "pdf-018d2735efb793882e4c": {
+    "course": "Ph.D.",
+    "department": "USLLS",
+    "year": "2026-27",
+    "events": [
+      "2026-12-28"
+    ],
+    "date_rows": {
+      "2026-12-28": [
+        0
+      ]
+    }
+  },
+  "pdf-1625b83f7c72952008d3": {
+    "course": "MD Homeopathy",
+    "passage_terms": {
+      "1": [
+        "theory",
+        "methodology",
+        "part1"
+      ],
+      "2": [
+        "practical",
+        "pharmacy",
+        "part1",
+        "organon",
+        "repertory"
+      ],
+      "3": [
+        "theory",
+        "part2"
+      ],
+      "4": [
+        "practical",
+        "part2"
+      ]
+    },
+    "events": [
+      "2026-12-28",
+      "2026-12-30",
+      "2026-12-31",
+      "2027-01-02",
+      "2027-01-04",
+      "2027-01-05",
+      "2027-01-06"
+    ],
+    "date_rows": {
+      "2026-12-28": [
+        0,
+        2
+      ],
+      "2026-12-30": [
+        2
+      ],
+      "2026-12-31": [
+        0,
+        3
+      ],
+      "2027-01-02": [
+        0
+      ],
+      "2027-01-04": [
+        1
+      ],
+      "2027-01-05": [
+        1
+      ],
+      "2027-01-06": [
+        1
+      ]
+    }
+  },
+  "pdf-e0ce7b9c9690cceadf56": {
+    "course": "Ph.D.",
+    "department": "USE",
+    "year": "2026-27",
+    "events": [
+      "2026-12-29"
+    ],
+    "deadlines": [
+      "2026-12-23"
+    ],
+    "date_rows": {
+      "2026-12-29": [
+        0
+      ],
+      "2026-12-23": [
+        1
+      ]
+    },
+    "passage_terms": {
+      "1": [
+        "venue",
+        "where",
+        "room",
+        "timing"
+      ],
+      "2": [
+        "proposal",
+        "documents",
+        "deadline",
+        "grievance",
+        "cv"
+      ]
+    }
+  },
+  "pdf-580526caf49d665bf60e": {
+    "course": "Ph.D.",
+    "department": "USICT",
+    "deadlines": [
+      "2027-01-29"
+    ],
+    "date_rows": {
+      "2027-01-29": [
+        0
+      ]
+    }
+  },
+  "pdf-f1db147bcdb70e5ec2e3": {
+    "deadlines": [
+      "2027-01-29"
+    ],
+    "date_rows": {
+      "2027-01-29": [
+        1
+      ]
+    },
+    "passage_terms": {
+      "1": [
+        "categories",
+        "referees"
+      ],
+      "2": [
+        "deadline",
+        "email",
+        "address",
+        "submit",
+        "documents"
+      ]
+    }
+  },
+  "pdf-396406ca61fe768f2c89": {
+    "course": "Ph.D.",
+    "department": "USICT"
+  },
+  "pdf-50cfdb9b09fa3f3f0281": {
+    "course": "Ph.D.",
+    "department": "USM&AHS",
+    "events": [
+      "2026-12-24"
+    ],
+    "date_rows": {
+      "2026-12-24": [
+        0
+      ]
+    }
+  },
+  "pdf-795ee2afb4949528a92d": {
+    "course": "Ph.D.",
+    "department": "USAP",
+    "year": "2026-27",
+    "events": [
+      "2027-01-06"
+    ],
+    "date_rows": {
+      "2027-01-06": [
+        0
+      ]
+    }
+  },
+  "pdf-9df8adfb2ecc4b2215da": {
+    "course": "Ph.D.",
+    "department": "USARD",
+    "year": "2026-27",
+    "events": [
+      "2026-12-23"
+    ],
+    "date_rows": {
+      "2026-12-23": [
+        0
+      ]
+    }
+  },
+  "pdf-783e166688d91c0e99c0": {
+    "course": "MD/MS Unani",
+    "semesters": [
+      2
+    ],
+    "year": "2025-26",
+    "passage_terms": {
+      "1": [
+        "theory"
+      ],
+      "2": [
+        "practical"
+      ]
+    },
+    "events": [
+      "2026-12-24",
+      "2026-12-28"
+    ],
+    "date_rows": {
+      "2026-12-24": [
+        0
+      ],
+      "2026-12-28": [
+        1
+      ]
+    }
+  },
+  "pdf-5d4d94ef8266613ceb70": {
+    "course": "Ph.D.",
+    "department": "USMC",
+    "passage_terms": {
+      "1": [
+        "practical",
+        "851",
+        "project"
+      ],
+      "2": [
+        "theory",
+        "801",
+        "803",
+        "805",
+        "809",
+        "811",
+        "815",
+        "cinema",
+        "writing",
+        "ethics",
+        "methodology",
+        "audience"
+      ]
+    },
+    "events": [
+      "2026-12-21",
+      "2026-12-23",
+      "2026-12-28",
+      "2026-12-29",
+      "2026-12-31"
+    ],
+    "date_rows": {
+      "2026-12-21": [
+        0
+      ],
+      "2026-12-23": [
+        1
+      ],
+      "2026-12-28": [
+        1
+      ],
+      "2026-12-29": [
+        1
+      ],
+      "2026-12-31": [
+        1
+      ]
+    }
+  },
+  "pdf-ac0b10940864a72cb7ca": {
+    "course": "Ph.D.",
+    "events": [
+      "2026-12-22",
+      "2026-12-28",
+      "2026-12-30"
+    ],
+    "date_rows": {
+      "2026-12-22": [
+        0
+      ],
+      "2026-12-28": [
+        0
+      ],
+      "2026-12-30": [
+        0
+      ]
+    }
+  },
+  "pdf-5799338920cab8e139b8": {
+    "course": "Ph.D.",
+    "department": "USMS",
+    "year": "2026-27",
+    "events": [
+      "2026-12-28"
+    ],
+    "date_rows": {
+      "2026-12-28": [
+        0
+      ]
+    },
+    "passage_terms": {
+      "1": [
+        "room",
+        "venue",
+        "timing"
+      ],
+      "2": [
+        "documents",
+        "proposal",
+        "copies",
+        "profile",
+        "cv"
+      ]
+    }
+  },
+  "pdf-5ca1c40bcb5b19935b02": {
+    "course": "MD/MS Ayurveda",
+    "year": "2026-27",
+    "events": [
+      "2026-12-21"
+    ],
+    "deadlines": [
+      "2026-12-21"
+    ],
+    "date_rows": {
+      "2026-12-21": [
+        0,
+        1
+      ]
+    },
+    "passage_terms": {
+      "1": [
+        "eligibility",
+        "round"
+      ],
+      "2": [
+        "documents",
+        "fee",
+        "draft",
+        "deadline",
+        "report"
+      ]
+    }
+  },
+  "pdf-9c45171fe41f1e7124bb": {
+    "events": [
+      "2026-12-14"
+    ],
+    "date_rows": {
+      "2026-12-14": [
+        0
+      ]
+    }
+  },
+  "pdf-db095518ec91eac41cdc": {
+    "course": "PGDIRP",
+    "semesters": [
+      1
+    ],
+    "passage_terms": {
+      "1": [
+        "practical",
+        "105",
+        "viva"
+      ],
+      "2": [
+        "theory",
+        "101",
+        "102",
+        "103",
+        "104"
+      ]
+    },
+    "events": [
+      "2026-12-22",
+      "2026-12-31",
+      "2027-01-02",
+      "2027-01-05",
+      "2027-01-07"
+    ],
+    "date_rows": {
+      "2026-12-22": [
+        0
+      ],
+      "2026-12-31": [
+        1
+      ],
+      "2027-01-02": [
+        1
+      ],
+      "2027-01-05": [
+        1
+      ],
+      "2027-01-07": [
+        1
+      ]
+    }
+  },
+  "pdf-5d75eead55b6372770bd": {
+    "passage_terms": {
+      "1": [
+        "issued",
+        "circulated"
+      ],
+      "3": [
+        "verify",
+        "check",
+        "recognition",
+        "approval"
+      ]
+    }
+  },
+  "pdf-fa8719de1d36e306813e": {
+    "course": "B.Sc. EMTT",
+    "year": "2026-27"
+  },
+  "pdf-1c05663408683a7efb3e": {
+    "course": "MPO",
+    "year": "2026-27",
+    "events": [
+      "2026-12-13"
+    ],
+    "date_rows": {
+      "2026-12-13": [
+        0
+      ]
+    }
   }
 }

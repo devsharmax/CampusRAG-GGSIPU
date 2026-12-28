@@ -95,6 +95,9 @@ class Review(BaseModel):
     date_rows: dict[str, list[int]] = {}
 
 
+PUBLIC_WINDOW = 30
+
+
 class Store:
     def __init__(self, url=None):
         HOME.mkdir(parents=True, exist_ok=True)
@@ -149,7 +152,8 @@ class Store:
                     .order_by(records.c.key)
                 )
             )
-        return sorted(docs, key=lambda d: d["uploaded"], reverse=True)
+        # Keep history in SQL. Only the most recent approved uploads are searchable.
+        return sorted(docs, key=lambda d: d["uploaded"], reverse=True)[:PUBLIC_WINDOW]
 
     def log(self, obj):
         with self.db.begin() as c:

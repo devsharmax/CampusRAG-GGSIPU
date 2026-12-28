@@ -4,6 +4,10 @@
 
 Start with the [quick start](../README.md). For a host process, the default store is runtime/catalog.db. Docker Compose supplies PostgreSQL and a named state volume. Do all administration against the same database as the API. Commands here use the host environment unless prefixed by docker compose. In Compose, use `docker compose exec -T api python -m campus.cli status` in place of the corresponding host command. No mutation endpoint is exposed to students.
 
+## Search window
+
+The board, question service and notice API share the most recent 30 approved uploads, using ascending notice ID for same-day ties. The status command reports the number in that window. SQL retains records outside the window for review and later reinstatement. Withdrawing an entry can bring an older approved entry back into view. The standalone file only changes on rebuild. A sync stages changes and never publishes them on its own.
+
 ## Import and review
 
 1. Recheck the [university disclaimer](https://www.ipu.ac.in/disclaimer.php), robots.txt, institutional authorization and retention terms before repeated collection. The four public feeds are enumerated in campus/ingest.py. Verify the admissions year before rollover. Never target logins or personal results. The collector rejects redirects, non-allowlisted PDF URLs, missing dates and several personal-record title patterns. Title matching cannot guarantee privacy.
@@ -23,7 +27,7 @@ python -m campus.cli inspect "$ID"
 python -m campus.cli draft "$ID" > runtime/review.json
 ```
 
-The ID above is an example from the reviewed [PES 901 date sheet](https://www.ipu.ac.in/Pubinfo2027/nt181226144902_827dd428a25d491a.pdf). Later listings may have moved it off the first page. Use a real ID returned by your own queue. For this file Tesseract misread PES 901 as PES 904. Visual inspection of the paper code on page one caught the error. See [the corrected draft](review-example.json) for a complete example.
+The ID above is already approved in the bundled collection. It illustrates the reviewed [PES 901 date sheet](https://www.ipu.ac.in/Pubinfo2027/nt181226144902_827dd428a25d491a.pdf). Later listings may have moved it off the first page. Use a real ID returned by your own queue. For this file Tesseract misread PES 901 as PES 904. Visual inspection of the paper code on page one caught the error. See [the corrected draft](review-example.json) for a complete example.
 
 4. Fill in the draft with a short label, verified ISO issue date, category, searchable keywords, minimal summaries and one-based PDF pages. Keep qualifications, exceptions, code and audience together. Only enter verified events and deadlines. In a multi-passage notice, map every date to **zero-based indexes into the passages list** under date_rows. For example the value for a date supported by the first and third summaries is [0, 2]. The optional passage_terms object maps page numbers to normalized search tokens. Leave unverified dates pending. Check for names, student IDs, contact details and unrelated instructions. Never paste raw OCR automatically.
 5. For a verified replacement, add earlier notice IDs to supersedes. The SQL transaction retires those records and publishes the new one together. The collector flags same-title changed PDFs and withholds the old match. A reviewer must still identify cross-title conflicts, detect cancellations, and examine proposed versus final tables. Flag both sides of an unresolved conflict. A later date by itself is insufficient.
@@ -60,7 +64,7 @@ The local process reads environment variables from the shell. Compose substitute
 |CAMPUS_HOME|Directory for SQLite, model files, archives and optional Chroma data|
 |DATABASE_URL|SQLAlchemy URL, e.g. postgresql+psycopg using a privately supplied DSN|
 |RETRIEVAL_MODE|lexical, dense, hybrid or reranked. Hybrid is the Compose default.|
-|VECTOR_BACKEND|exact, chroma or qdrant. Exact is appropriate for 18 short passages.|
+|VECTOR_BACKEND|exact, chroma or qdrant. Exact is appropriate for 48 short passages.|
 |QDRANT_URL, QDRANT_KEY|Private Qdrant server and optional secret. Use TLS outside a trusted local network.|
 |LLM_BASE_URL, LLM_MODEL, LLM_API_KEY|OpenAI-compatible endpoint including /v1, model identifier and optional server secret|
 |USD_INPUT_MILLION, USD_OUTPUT_MILLION|Accounting inputs per million tokens. Default zero for local inference.|

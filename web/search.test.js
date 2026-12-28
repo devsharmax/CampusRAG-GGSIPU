@@ -10,3 +10,41 @@ const index = JSON.parse(
 );
 for (const [q, want, cat = "All"] of cases)
   test(q, () => assert.equal(localResults(q, cat, index)[0]?.id ?? null, want));
+
+import benchmark from "../eval/cases.json" with { type: "json" };
+import { localClaims, snapshot } from "./src/search.js";
+
+for (const [question, target, page, fragment] of benchmark) {
+  test("Offline evidence · " + question, () => {
+    const sources = localResults(question, "All", index);
+    const claims = localClaims(question, sources);
+    if (!target) return assert.equal(sources.length, 0);
+    assert.equal(sources[0]?.id, target);
+    assert.ok(
+      claims.some(
+        (c) =>
+          c.source_id === target &&
+          c.page === page &&
+          c.text.includes(fragment) &&
+          c.url === sources[0].url + "#page=" + page,
+      ),
+    );
+  });
+}
+test("List every reviewed notice and preserve topic filters", () => {
+  assert.equal(snapshot.length, 30);
+  const all = localResults("Show the past 30 notices", "All", index);
+  assert.deepEqual(all, snapshot);
+  assert.deepEqual(
+    localResults("List all notices", "Exams", index),
+    snapshot.filter((d) => d.category === "Exams"),
+  );
+  assert.equal(
+    localResults("When are the Ph.D. interviews?", "All", index).length,
+    6,
+  );
+  assert.deepEqual(
+    localResults("List all deadlines", "All", index),
+    snapshot.filter((d) => d.deadlines?.length),
+  );
+});

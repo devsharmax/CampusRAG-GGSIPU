@@ -12,13 +12,13 @@ Start with the [server build](../README.md#docker-quick-start) on the bundled sn
 
 |Time|On screen|Narration|
 |---|---|---|
-|0:00–0:20|[Home screen](server.png), notice count and upload date|“I built CampusRAG to answer a narrow question. Which row in a university notice applies to me? This independent demo covers 11 selected GGSIPU notices. It cannot confirm the latest schedule.”|
+|0:00–0:20|[Home screen](server.png), notice count and upload date|“I built CampusRAG to answer a narrow question. Which row in a university notice applies to me? This independent demo covers 30 selected GGSIPU notices. It cannot confirm the latest schedule.”|
 |0:20–0:55|Ask “When are the revised USAR B.Tech exams?” Open Source details and page 2.|“This notice has two groups of rescheduled papers. The second page lists ARD305. I can check the batch and time in the original table. The issue date, upload date and exam date describe three different events.”|
 |0:55–1:15|Ask “When is MBA counselling?”|“The collection includes an MPO counselling notice. It would be misleading to give that date to an MBA student. Here the service tells me it lacks a verified match.”|
 |1:15–1:35|Open all notices, search AP-223, save the match. Show [mobile view](offline.png).|“A student who knows the paper code can search directly and save the notice on this device. The standalone file works offline for this snapshot. Original PDFs still require a connection.”|
-|1:35–2:05|Show [the review draft](review-example.json) next to [page 1 of the scan](https://www.ipu.ac.in/Pubinfo2027/nt181226144902_827dd428a25d491a.pdf#page=1).|“During collection, OCR mistook PES 901 for PES 904. That single digit would change the course. This is why extracted text waits for review. The draft is a separate example outside the demo catalog.”|
-|2:05–2:35|Show the README diagram and [results](EVALUATION.md).|“Exact codes favor keyword matching. Alternate wording can benefit from embeddings. I combined both rankings. On the 27 answerable development questions, reranking gave the same first-place results and added about 106 milliseconds per search.”|
-|2:35–3:00|Show the GitHub Actions checks, then return to the citation.|“The tests also cover 13 unsupported questions. Before a student rollout I would collect independent questions, monitor updates and test withdrawals under load. The most important output is the page a student can verify.”|
+|1:35–2:05|Show [the review draft](review-example.json) next to [page 1 of the scan](https://www.ipu.ac.in/Pubinfo2027/nt181226144902_827dd428a25d491a.pdf#page=1).|“During collection, OCR mistook PES 901 for PES 904. That single digit would change the course. This is why extracted text waits for review. The reviewed snapshot includes the corrected code.”|
+|2:05–2:35|Show the README diagram and [results](EVALUATION.md).|“Exact codes favor keyword matching. Alternate wording can benefit from embeddings. I combined both rankings. On the 46 answerable development questions, reranking increased mean reciprocal rank from 0.953 to 0.967 and added about 279 milliseconds to the median search time.”|
+|2:35–3:00|Show the GitHub Actions checks, then return to the citation.|“The tests also cover 18 unsupported questions. Before a student rollout I would collect independent questions, monitor updates and test withdrawals under load. The most important output is the page a student can verify.”|
 
 ## Six-slide talk outline
 
@@ -34,7 +34,7 @@ Start with the [server build](../README.md#docker-quick-start) on the bundled sn
 Use the statements that reflect the work you can personally explain and reproduce.
 
 - Built a React and FastAPI university notice search application with a versioned PostgreSQL catalog, page-level PDF citations and a standalone offline demo.
-- Combined BM25 with CPU-based MiniLM embeddings and evaluated four ranking approaches on 27 answerable development questions and 13 unsupported queries across 11 notices.
+- Combined BM25 with CPU-based MiniLM embeddings and evaluated four ranking approaches on 46 answerable development questions and 18 unsupported queries across 30 notices.
 - Implemented incremental PDF ingestion, OCR review, withdrawal handling and GitHub Actions checks covering API behavior and desktop and mobile browser flows.
 
 ## Interview questions

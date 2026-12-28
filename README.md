@@ -1,8 +1,16 @@
 # CampusRAG · GGSIPU
 
-A student-facing search and question-answering tool for Guru Gobind Singh Indraprastha University. Ask a question, inspect the cited page, then open the university PDF. This is an independent engineering project. The included collection contains **11 selected notices uploaded 9–24 December 2026**. It does not establish that a schedule is still in force. Check [GGSIPU](https://www.ipu.ac.in/) and the [university disclaimer](https://www.ipu.ac.in/disclaimer.php) before acting.
+A student-facing search and question-answering tool for Guru Gobind Singh Indraprastha University. Ask a question, inspect the cited page, then open the university PDF. This is an independent engineering project. The included collection contains **30 selected notices uploaded 9–25 December 2026**. It does not establish that a schedule is still in force. Check [GGSIPU](https://www.ipu.ac.in/) and the [university disclaimer](https://www.ipu.ac.in/disclaimer.php) before acting.
 
 ![CampusRAG chat interface](docs/server.png)
+
+## Ask about the past 30 notices
+
+Try **Show the past 30 notices**, **List all deadlines**, **Show all exam notices** or **When are the Ph.D. interviews?** Both builds return multiple source cards for these requests. For one paper, try **When is PES 901?** Select a source to check the upload date, issue date and cited PDF page.
+
+The current [30-notice collection](docs/NOTICES.md) includes 48 reviewed passages. It covers student-facing notices from four public listings. The server shows the 30 most recently uploaded **approved** records, with ties ordered by ID. A newly approved recent upload moves an older record out of view. SQL retains its history. The standalone file keeps the bundled snapshot. A request for “latest notices” refers only to this reviewed collection.
+
+This selection excludes personal results, staff recruitment, duplicates and replaced schedules. Answers are limited to reviewed content. Check the PDF for candidate-specific details or a table row outside the summaries. Collection is opt-in and new items require review.
 
 ## Choose how to run it
 

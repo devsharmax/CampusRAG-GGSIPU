@@ -252,7 +252,10 @@ function App() {
         {
           question: text,
           category: cat,
-          previous_id: chat?.turns.at(-1)?.results?.[0]?.id,
+          previous_id:
+            chat?.turns.at(-1)?.results?.length === 1
+              ? chat.turns.at(-1).results[0].id
+              : undefined,
           filters: prefs,
         },
         handle.signal,
@@ -497,34 +500,42 @@ function App() {
                 Ask about <span>GGSIPU</span>
               </h1>
               <p className="sub">
-                Find answers from university notices, with links to the original
-                PDFs.
+                Search {catalog.length} reviewed notices and check the original
+                PDF pages.
               </p>
               {composer}
               <h3>Try asking</h3>
               <div className="ideas">
-                {topics
-                  .filter((t) => cat === "All" || t[2] === cat)
-                  .concat(
-                    cat === "Events"
-                      ? [
-                          [
-                            CalendarDays,
-                            "When is the Clarivate webinar?",
-                            "Events",
-                          ],
-                        ]
-                      : [],
-                  )
-                  .map(([I, s], i) => (
-                    <button key={s} onClick={() => ask(s)}>
-                      <i className={"tone" + i}>
-                        <I size={19} />
-                      </i>
-                      <span>{s}</span>
-                      <ArrowUpRight size={16} />
-                    </button>
-                  ))}
+                {(cat === "All"
+                  ? [
+                      topics[0],
+                      [GraduationCap, "When are the Ph.D. interviews?"],
+                      [FileText, "Show all notices"],
+                      [ClipboardCheck, "List all deadlines"],
+                    ]
+                  : topics
+                      .filter((t) => t[2] === cat)
+                      .concat(
+                        cat === "Events"
+                          ? [[CalendarDays, "When is the Clarivate webinar?"]]
+                          : cat === "Admissions"
+                            ? [
+                                [
+                                  GraduationCap,
+                                  "When are the Ph.D. interviews?",
+                                ],
+                              ]
+                            : [],
+                      )
+                ).map(([I, s], i) => (
+                  <button key={s} onClick={() => ask(s)}>
+                    <i className={"tone" + i}>
+                      <I size={19} />
+                    </i>
+                    <span>{s}</span>
+                    <ArrowUpRight size={16} />
+                  </button>
+                ))}
               </div>
             </div>
           ) : page === 0 ? (
@@ -549,8 +560,10 @@ function App() {
                     {results.length ? (
                       <>
                         <small>
-                          {mode ? mode + " retrieval" : "Offline snapshot"} ·
-                          Check for later revisions before acting.
+                          {results.length}{" "}
+                          {results.length === 1 ? "notice" : "notices"} ·{" "}
+                          {mode || "Offline snapshot"} · Check for later
+                          revisions before acting.
                         </small>
                         {results.map((d) =>
                           catalog.some(
@@ -685,10 +698,10 @@ function App() {
               <>
                 <p>
                   This independent student project searches {catalog.length}{" "}
-                  selected PDFs from Guru Gobind Singh Indraprastha University.
+                  selected PDFs from Guru Gobind Singh Indraprastha University.{" "}
                   {connected
                     ? "New and changed documents require review before publication."
-                    : "This standalone snapshot covers uploads from 9–24 December 2026."}
+                    : "This standalone snapshot covers uploads from 9–25 December 2026."}
                 </p>
                 <p>
                   Results are reviewed summaries, and may cover only part of a
