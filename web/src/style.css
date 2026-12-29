@@ -807,3 +807,54 @@ article,
 .papers td:last-child {
   white-space: nowrap;
 }
+.papers {
+  container-type: inline-size;
+  overflow-wrap: normal;
+}
+.papers td:first-child,
+.papers th {
+  white-space: nowrap;
+}
+@container (max-width: 570px) {
+  .papers table,
+  .papers caption,
+  .papers tbody {
+    display: block;
+  }
+  .papers thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .papers tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: start;
+    gap: 6px 12px;
+    padding: 12px 0;
+    border-top: 1px solid #8588b442;
+  }
+  .papers td {
+    padding: 0;
+    border: 0;
+  }
+  .papers td:nth-child(1),
+  .papers td:nth-child(2) {
+    font-weight: 650;
+  }
+  .papers td:nth-child(2),
+  .papers td:nth-child(4) {
+    text-align: right;
+  }
+  .papers td:nth-child(4) {
+    font-size: 0.83rem;
+  }
+  .papers td:last-child {
+    grid-column: 1/-1;
+  }
+  .papers td:last-child a::before {
+    content: "Official PDF · ";
+  }
+}
