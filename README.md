@@ -1,8 +1,10 @@
 # CampusRAG · GGSIPU
 
-[Open CampusRAG](https://campusrag-ggsipu.vercel.app/) · [Public hosting and updates](docs/HOSTING.md)
+CampusRAG helps students at Guru Gobind Singh Indraprastha University (GGSIPU) find exam dates, deadlines and answers in official notices.<br>
+It combines SQL lookups with keyword and semantic search, then links answers to the relevant PDF pages.<br>
+**[Try CampusRAG live](https://campusrag-ggsipu.vercel.app/)** · [Hosting and updates](docs/HOSTING.md)
 
-A student-facing search and question-answering tool for Guru Gobind Singh Indraprastha University. Ask a question, inspect the cited page, then open the university PDF. This is an independent engineering project. The included collection contains **30 selected notices uploaded 9–25 December 2026**. It does not establish that a schedule is still in force. Check [GGSIPU](https://www.ipu.ac.in/) and the [university disclaimer](https://www.ipu.ac.in/disclaimer.php) before acting.
+CampusRAG is an independent student project. Check [GGSIPU](https://www.ipu.ac.in/) for revisions and read the [university disclaimer](https://www.ipu.ac.in/disclaimer.php) before relying on a schedule.
 
 ![CampusRAG chat interface](docs/server.png)
 
@@ -108,6 +110,15 @@ curl -N -H 'Content-Type: application/json' -d '{"question":"What documents are 
 |POST /v1/ask/stream|Newline-delimited JSON. Events are searching, claim, done or error. Sends validated passages, never unverified model tokens.|
 
 The service uses 404 for absent notices, 413 for missing or excessive request length, 422 for invalid fields, 429 for rate limits and 503 for service failures. An evidence gap returns 200 with an unavailable status.
+
+## Future scope
+
+The next step is to help students ask questions with typos, incomplete sentences or a mix of Hindi and English. For example, CampusRAG could interpret “meri ecomerce ki exm kb h?” as “When is my E-Commerce exam?”
+
+- **Conditional query rewriting.** Keep direct SQL lookups for clear questions. For unclear wording, ask the LLM to rewrite the question while preserving paper codes, dates, semesters and batch years.
+- **Fallback search.** If an exact lookup fails, run BM25 keyword search and vector search in parallel. Use the combined results to identify likely subjects, then check the matching SQL records and applicable revisions before giving a date or time.
+- **Clarification.** If several papers still match, ask for the programme or paper code. Never silently change one code into another.
+- **Robustness evaluation.** Test 200 additional questions covering spelling, grammar, abbreviations, Hinglish, incorrect paper codes and incomplete requests. Compare answer accuracy, safe abstention, response time and API usage against the current system.
 
 ## Project guide
 
