@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from datetime import datetime
 
 from retrieval import tokenize
 
@@ -66,6 +67,67 @@ def passages_for(page):
     if current:
         chunks.append(current)
     return [{"page": page["page"], "summary": s} for s in chunks if len(s) >= 25]
+
+
+def digital_rows(table):
+    if not table or not table[0]:
+        return
+    fields = [(v or "").strip().lower() for v in table[0]]
+    keys = ["date", "time", "paper code", "subject", "semester", "branch", "batch"]
+    if not all(fields.count(k) == 1 for k in keys):
+        return
+    for row in table[1:]:
+        if len(row) != len(fields):
+            continue
+        day, time, code, subject, sem, branch, batch = [
+            " ".join((row[fields.index(k)] or "").split()) for k in keys
+        ]
+        try:
+            date = datetime.strptime(day.replace("/", "-"), "%d-%m-%Y").date()
+        except ValueError:
+            continue
+        if not (
+            re.fullmatch(r"[A-Z]{2,6}\d{3}[A-Z]?", code)
+            and re.fullmatch(r"[A-Za-z0-9 +&.,-]{3,100}", subject)
+            and re.fullmatch(r"[1-9]|10", sem)
+            and re.fullmatch(r"[A-Z-]{2,10}", branch)
+            and re.fullmatch(r"20\d\d", batch)
+            and re.fullmatch(
+                r"(?:[01]\d|2[0-3]):[0-5]\d\s*[-–]\s*(?:[01]\d|2[0-3]):[0-5]\d", time
+            )
+            and time[:5] < time[-5:]
+        ):
+            continue
+        yield {
+            "date": date.isoformat(),
+            "time": time,
+            "semester": int(sem),
+            "branch": branch,
+            "batch": batch,
+            "code": code,
+            "subject": subject,
+        }
+
+
+def schedule_passages(pages):
+    results = {}
+    for p in pages:
+        cells = list(p.get("cells", []))
+        if not p.get("ocr"):
+            for table in p.get("tables", []):
+                cells.extend(digital_rows(table))
+        for e in cells:
+            key = tuple(e[k] for k in ("branch", "semester", "batch", "code"))
+            if key in results:
+                if results[key]["exam"] != e:
+                    return []
+                continue
+            summary = "{branch} · Semester {semester} · Batch {batch} · {date}, {time} · {code} {subject}".format(
+                **e
+            )
+            if not SENSITIVE.search(summary) and not CONTACT.search(summary):
+                results[key] = {"page": p["page"], "summary": summary, "exam": e}
+    return list(results.values())
 
 
 def automatic_document(meta, pages):
