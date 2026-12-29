@@ -13,30 +13,38 @@ const response = (data: unknown, status = 200) =>
   Response.json(data, { status });
 Deno.serve(async (req) => {
   if (req.method !== "POST") return response({}, 405);
+  const op = new URL(req.url).searchParams.get("op");
   try {
-    const token =
-      req.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1] ?? "";
-    const { payload: p } = await jwtVerify(token, jwks, {
-      algorithms: ["RS256"],
-      issuer,
-      audience: "campusrag-notices-jdsjuzwhywgilauogmnw",
-      requiredClaims: ["exp", "iat"],
-      maxTokenAge: "6m",
-    });
-    if (
-      p.repository_id !== "1514085968" ||
-      p.repository !== repo ||
-      p.workflow_ref !==
-        repo + "/.github/workflows/notices.yml@refs/heads/main" ||
-      p.ref !== "refs/heads/main" ||
-      !["workflow_dispatch", "schedule"].includes(String(p.event_name))
-    )
-      return response({}, 403);
+    if (op === "expire") {
+      const key = req.headers.get("x-campus-token");
+      if (!key || key.length !== 36) return response({}, 401);
+      const [allowed] =
+        await db`select 1 from campusrag.search_keys where purpose='expire' and token=${key}`;
+      if (!allowed) return response({}, 403);
+    } else {
+      const token =
+        req.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1] ?? "";
+      const { payload: p } = await jwtVerify(token, jwks, {
+        algorithms: ["RS256"],
+        issuer,
+        audience: "campusrag-notices-jdsjuzwhywgilauogmnw",
+        requiredClaims: ["exp", "iat"],
+        maxTokenAge: "6m",
+      });
+      if (
+        p.repository_id !== "1514085968" ||
+        p.repository !== repo ||
+        p.workflow_ref !==
+          repo + "/.github/workflows/notices.yml@refs/heads/main" ||
+        p.ref !== "refs/heads/main" ||
+        !["workflow_dispatch", "schedule"].includes(String(p.event_name))
+      )
+        return response({}, 403);
+    }
   } catch {
     return response({}, 401);
   }
   try {
-    const op = new URL(req.url).searchParams.get("op");
     if (op === "pdf") {
       const bytes = new Uint8Array(await req.arrayBuffer());
       if (
@@ -91,7 +99,7 @@ Deno.serve(async (req) => {
           on conflict(key) do nothing returning key`;
         return response({ listed: count.length });
       }
-      if (op === "snapshot") {
+      if (op === "snapshot" || op === "expire") {
         // Delete expired versions, retaining blobs referenced by any unexpired version.
         const expired = await sql`with versions as (
           select value from campusrag.records union all select value from campusrag.revisions
@@ -122,6 +130,7 @@ Deno.serve(async (req) => {
         }
         await sql`delete from campusrag.revisions where (value->'doc'->>'uploaded')::date + interval '2 months' <= (now() at time zone 'Asia/Kolkata')::date`;
         await sql`delete from campusrag.records where (value->'doc'->>'uploaded')::date + interval '2 months' <= (now() at time zone 'Asia/Kolkata')::date`;
+        if (op === "expire") return response({ expiredFiles: expired.length });
         const [current] =
           await sql`select coalesce(max(id),0) as id from campusrag.revisions`;
         const files =

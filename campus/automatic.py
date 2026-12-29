@@ -141,11 +141,15 @@ def automatic_document(meta, pages):
         return None
     # A schedule needs row-level validation. A high average OCR score alone
     # cannot verify a paper code, time or revised date.
-    if re.search(r"date\s*sheet|time\s*table", meta["original"], re.IGNORECASE) and any(
-        p.get("ocr") or p.get("tables") for p in pages
-    ):
-        return None
-    passages = [s for p in pages for s in passages_for(p)]
+    if re.search(r"date[ -]*sheet|time[ -]*table", meta["original"], re.I):
+        passages = schedule_passages(pages)
+        if passages:
+            meta = {
+                **meta,
+                "semesters": sorted({p["exam"]["semester"] for p in passages}),
+            }
+    else:
+        passages = [s for p in pages for s in passages_for(p)]
     if not passages or len(passages) > 40:
         return None
     words = Counter(tokenize(" ".join(p["summary"] for p in passages)))

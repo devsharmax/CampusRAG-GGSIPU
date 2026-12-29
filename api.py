@@ -136,13 +136,15 @@ def ready():
     return {
         "version": idx.version,
         "count": len(idx.docs),
-        "mode": idx.mode,
+        "mode": "hybrid" if getattr(db, "semantic_enabled", False) else idx.mode,
         "updated": max(d["uploaded"] for d in idx.docs),
         "collection": db.last(),
         "link_only_count": sum(1 for d in idx.docs if d.get("link_only")),
         "automatic_count": sum(1 for d in idx.docs if d.get("automatic")),
         "generation_configured": bool(endpoint()),
-        "vector_store": idx.vectors.backend if idx.vectors else None,
+        "vector_store": idx.vectors.backend
+        if idx.vectors
+        else ("pgvector" if getattr(db, "semantic_enabled", False) else None),
     }
 
 

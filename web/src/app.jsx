@@ -337,9 +337,69 @@ function App() {
             of {d.page_count} pages searchable. Check the original.
           </small>
         )}
+        {expanded && claims?.some((c) => c.exam) && (
+          <>
+            <div
+              className="papers"
+              role="region"
+              aria-label="Matching papers"
+              tabIndex={0}
+            >
+              <table>
+                <caption>
+                  Matching papers · Check the complete PDF for changes and other
+                  papers.
+                </caption>
+                <thead>
+                  <tr>
+                    {["Date", "Time", "Paper", "Programme", "Source"].map(
+                      (h) => (
+                        <th scope="col" key={h}>
+                          {h}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {claims
+                    .filter((c) => c.exam)
+                    .map(({ exam: e, page }, i) => (
+                      <tr key={i}>
+                        <td>{date(e.date)}</td>
+                        <td>{e.time}</td>
+                        <td>
+                          <strong>{e.code}</strong>
+                          <br />
+                          {e.subject}
+                        </td>
+                        <td>
+                          {e.branch} · Sem {e.semester}
+                          <br />
+                          Batch {e.batch}
+                        </td>
+                        <td>
+                          <a
+                            className="ref"
+                            href={d.url + "#page=" + page}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            p. {page}
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
         {expanded &&
           (claims?.length
-            ? claims.map((c) => ({ page: c.page, summary: c.text }))
+            ? claims
+                .filter((c) => !c.exam)
+                .map((c) => ({ page: c.page, summary: c.text }))
             : d.passages
           ).map((p, i) => (
             <p key={i}>
@@ -832,7 +892,8 @@ function App() {
                 </p>
                 {connected && sync && (
                   <p>
-                    {sync.link_only_count || 0} notices have links only. The remaining notices include searchable excerpts.{" "}
+                    {sync.link_only_count || 0} notices have links only. The
+                    remaining notices include searchable excerpts.{" "}
                     {sync.collection?.at
                       ? "Last collection attempt on " +
                         new Date(sync.collection.at).toLocaleString("en-IN", {

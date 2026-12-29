@@ -11,7 +11,7 @@ from retrieval import CONFIG, build_index, tokenize
 from .generate import generate, focus_words, question_focus
 from .models import ENC, RANK, paths
 from .store import generation
-from .sheets import sheet_terms, matches
+from .sheets import sheet_terms, matches, exam_matches
 from .vectors import Vectors, predict, windows
 
 
@@ -123,7 +123,9 @@ class Index:
             else None
         )
 
-    def search(self, q, filters, prior=None, day=None, mode=None, raw=False):
+    def search(
+        self, q, filters, prior=None, day=None, mode=None, raw=False, remote=None
+    ):
         mode = mode or self.mode
         day = day or datetime.now(ZoneInfo("Asia/Kolkata")).date()
         query = rewrite(q)
@@ -152,6 +154,13 @@ class Index:
             return []
         required = set(CONFIG["require"].split()).intersection(terms)
         required.update(t for t in terms if re.search(r"\d", t))
+        # Require named programmes even when only some PDFs have embeddings.
+        required.update(
+            terms
+            & set(
+                "oces dgfs barc cse ece aiml usict usbas uslls usms usard usap".split()
+            )
+        )
         follow = prior and re.search(
             r"^(and |what about |where |when |how |what |is it |which |there|its |it )",
             query,
@@ -267,6 +276,17 @@ class Index:
             order = semantic if mode == "dense" else rrf(sparse, semantic)
         else:
             order = sparse
+        if remote:
+            semantic = sorted(
+                (
+                    i
+                    for i in eligible
+                    if (self.chunks[i][0]["id"], self.chunks[i][1]) in remote
+                ),
+                key=lambda i: remote[(self.chunks[i][0]["id"], self.chunks[i][1])],
+                reverse=True,
+            )
+            order = rrf(order, order, semantic)
         if mode == "lexical":
             order.extend(
                 i
@@ -295,6 +315,17 @@ class Index:
                 anchors = terms.intersection(self.weights[key]) - set(
                     "exam admission deadline interview datesheet time venue documents revised course schedule".split()
                 )
+                anchors = {a for a in anchors if not re.fullmatch(r"20[0-9]{2}", a)}
+                if (
+                    "hostel" in required
+                    and "fee" in required
+                    and not any(
+                        "hostel" in tokenize(p["summary"])
+                        and "fee" in tokenize(p["summary"])
+                        for p in doc["passages"]
+                    )
+                ):
+                    continue
                 if not anchors:
                     continue
                 match = (
@@ -354,6 +385,65 @@ class Service:
 
     def ask(self, question, filters, prior=None):
         idx = self.get()
+        departments = list(
+            dict.fromkeys(re.findall(r"\bUS[A-Z]{1,6}\b", question.upper()))
+        )
+        if (
+            2 <= len(departments) <= 3
+            and re.search(r"\b(and|vs|versus|compare|both)\b", question, re.I)
+            and not collection_query(question)
+        ):
+
+            def part(dep):
+                q = re.sub(
+                    r"\b(?:compare|both|and|vs|versus|"
+                    + "|".join(x for x in departments if x != dep)
+                    + r")\b",
+                    " ",
+                    question,
+                    flags=re.I,
+                )
+                return self._single(idx, " ".join(q.split()), filters, None)
+
+            from concurrent.futures import ThreadPoolExecutor
+
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                parts = list(pool.map(part, departments))
+            if (
+                all(
+                    len(r["sources"]) == 1
+                    and r["sources"][0].get("department") == dep
+                    and r["claims"]
+                    and r.get("version") == idx.version
+                    for dep, r in zip(departments, parts)
+                )
+                and generation(self.store.public()) == idx.version
+            ):
+                usage = {
+                    k: sum(r.get("usage", {}).get(k, 0) for r in parts)
+                    for k in ["input_tokens", "output_tokens", "cost_usd"]
+                }
+                usage["engine"] = (
+                    "generated"
+                    if all(
+                        r.get("usage", {}).get("engine") == "generated" for r in parts
+                    )
+                    else "extractive"
+                )
+                return {
+                    "status": "related",
+                    "mode": "comparison",
+                    "version": idx.version,
+                    "usage": usage,
+                    "answer": "\n\n".join(
+                        dep + " — " + r["answer"] for dep, r in zip(departments, parts)
+                    ),
+                    "claims": [c for r in parts for c in r["claims"]],
+                    "sources": [r["sources"][0] for r in parts],
+                }
+        return self._single(idx, question, filters, prior)
+
+    def _single(self, idx, question, filters, prior):
         no = {
             "status": "unavailable",
             "sources": [],
@@ -362,6 +452,45 @@ class Service:
             "mode": idx.mode,
         }
         kind = collection_query(question)
+        if kind in (None, "datesheets"):
+            exams = []
+            claims = []
+            for doc in idx.docs:
+                if not scope(doc, filters) or not any(
+                    "exam" in p for p in doc["passages"]
+                ):
+                    continue
+                rows = exam_matches(question, doc, filters)
+                if rows:
+                    exams.append(doc)
+                    claims.extend(
+                        {
+                            "text": p["summary"],
+                            "exam": p["exam"],
+                            "source_id": doc["id"],
+                            "page": p["page"],
+                            "url": doc["url"] + "#page=" + str(p["page"]),
+                        }
+                        for p in rows
+                    )
+            if exams and (
+                kind is None
+                or re.search(
+                    r"\b(?:sem(?:ester)?|batch|[a-z]{2,6}\d{3}[a-z]?)\b", question, re.I
+                )
+            ):
+                if generation(self.store.public()) != idx.version:
+                    return no
+                return {
+                    **no,
+                    "status": "related",
+                    "mode": "exam rows",
+                    "sources": exams,
+                    "claims": claims,
+                    "answer": "Matching papers only. Check the full PDF for revisions.\n"
+                    + "\n".join(c["text"] for c in claims),
+                    "version": idx.version,
+                }
         if kind:
             sources = [
                 d for d in idx.docs if scope(d, filters) and listed(d, kind, question)
@@ -386,6 +515,7 @@ class Service:
                         continue
                     claims.append(
                         dict(
+                            **({"exam": passage["exam"]} if "exam" in passage else {}),
                             text=passage["summary"],
                             source_id=doc["id"],
                             page=passage["page"],
@@ -405,7 +535,12 @@ class Service:
                 if kind == "datesheets" or not claims
                 else "\n".join(c["text"] for c in claims),
             }
-        results = idx.search(question, filters, prior)
+        remote = (
+            self.store.semantic(question)
+            if getattr(self.store, "semantic_enabled", False)
+            else {}
+        )
+        results = idx.search(question, filters, prior, remote=remote)
         if not results:
             terms = set(tokenize(rewrite(question)))
             links = [
@@ -548,7 +683,8 @@ class Service:
             "sources": sources,
             "claims": claims,
             "answer": answer or "\n".join(p["text"] for p in claims),
-            "mode": idx.mode,
+            "mode": "hybrid" if remote else idx.mode,
+            "vector_hits": len(remote),
             "usage": usage,
             "version": idx.version,
         }

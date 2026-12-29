@@ -26,3 +26,27 @@ class Reader:
 
     def last(self):
         return self.last_run
+
+    @property
+    def semantic_enabled(self):
+        return bool(os.getenv("CAMPUS_SEARCH_TOKEN"))
+
+    def semantic(self, question):
+        if not self.semantic_enabled:
+            return {}
+        try:
+            response = self.client.post(
+                os.environ["SUPABASE_URL"].rstrip("/")
+                + "/functions/v1/campus-semantic",
+                headers={"x-campus-token": os.environ["CAMPUS_SEARCH_TOKEN"]},
+                json={"question": question},
+                timeout=5,
+            )
+            response.raise_for_status()
+            return {
+                (r["notice"], int(r["pos"])): float(r["score"])
+                for r in response.json()["hits"]
+                if 0.70 <= float(r["score"]) <= 1.001
+            }
+        except (httpx.HTTPError, KeyError, ValueError, TypeError, OverflowError):
+            return {}

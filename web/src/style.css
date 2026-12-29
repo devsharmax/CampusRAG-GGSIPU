@@ -762,6 +762,48 @@ article,
   overflow-wrap: anywhere;
 }
 
-.sheet-help { margin: 10px 0 16px; line-height: 1.55; }
-.sheet-help .inline { margin-right: 14px; }
-.sheet-help a { display: inline-flex; align-items: center; gap: 4px; }
+.sheet-help {
+  margin: 10px 0 16px;
+  line-height: 1.55;
+}
+.sheet-help .inline {
+  margin-right: 14px;
+}
+.sheet-help a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.papers {
+  overflow-x: auto;
+  margin: 12px 0;
+  max-width: 100%;
+}
+.papers table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.91rem;
+  line-height: 1.45;
+}
+.papers caption {
+  text-align: left;
+  font-size: 0.86rem;
+  padding-bottom: 12px;
+}
+.papers td,
+.papers th {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 8px;
+  border-bottom: 1px solid #8588b442;
+}
+.papers th {
+  background: #8471fe14;
+}
+.papers td:nth-child(3) {
+  min-width: 138px;
+}
+.papers td:nth-child(2),
+.papers td:last-child {
+  white-space: nowrap;
+}
