@@ -858,3 +858,21 @@ article,
     content: "Official PDF · ";
   }
 }
+.papers .revision {
+  display: block;
+  font-weight: 500;
+  white-space: normal;
+  color: var(--sub);
+  font-size: 0.82rem;
+}
+.papers td:first-child:has(.revision) {
+  white-space: normal;
+  min-width: 112px;
+}
+.direct-answer p {
+  margin: 10px 0;
+  line-height: 1.5;
+}
+.direct-answer .generated {
+  white-space: pre-line;
+}

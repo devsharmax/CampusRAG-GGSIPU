@@ -78,7 +78,9 @@ pydantic-core==2.50.5
 pymupdf==1.26.6
     # via -r requirements.in
 pyyaml==6.0.5
-    # via huggingface-hub
+    # via
+    #   -r requirements.in
+    #   huggingface-hub
 soupsieve==4.1.6
     # via beautifulsoup4
 sqlalchemy==2.0.59

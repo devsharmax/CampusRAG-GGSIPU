@@ -50,3 +50,15 @@ class Reader:
             }
         except (httpx.HTTPError, KeyError, ValueError, TypeError, OverflowError):
             return {}
+
+    def exam_rows(self, codes):
+        """Fetch exact codes independently of the top-K vector candidates."""
+        result = []
+        for i in range(0, len(codes), 128):
+            response = self.client.post(
+                "rpc/campus_exam_lookup", json={"p_codes": codes[i : i + 128]}
+            )
+            response.raise_for_status()
+            for row in response.json():
+                result.append((row["notice"], row["digest"], row["pos"], row["exam"]))
+        return result

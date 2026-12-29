@@ -11,7 +11,8 @@ from retrieval import CONFIG, build_index, tokenize
 from .generate import generate, focus_words, question_focus
 from .models import ENC, RANK, paths
 from .store import generation
-from .sheets import sheet_terms, matches, exam_matches
+from .sheets import sheet_terms, matches
+from .papers import lookup
 from .vectors import Vectors, predict, windows
 
 
@@ -309,6 +310,12 @@ class Index:
             match = terms.intersection(
                 CONFIG["topics"].get(key, doc["keywords"].lower()).split()
             )
+            if not raw and not prior_doc and "exam" in terms:
+                names = terms - set(
+                    "exam date time schedule venue location subject paper when where".split()
+                )
+                if names and not names.intersection(self.weights[key]):
+                    continue
             if not raw and doc.get("automatic") and not prior_doc:
                 # New documents have no curated topic map. Do not match a generic
                 # "exam" or "admission" word across unrelated programmes.
@@ -453,44 +460,11 @@ class Service:
         }
         kind = collection_query(question)
         if kind in (None, "datesheets"):
-            exams = []
-            claims = []
-            for doc in idx.docs:
-                if not scope(doc, filters) or not any(
-                    "exam" in p for p in doc["passages"]
-                ):
-                    continue
-                rows = exam_matches(question, doc, filters)
-                if rows:
-                    exams.append(doc)
-                    claims.extend(
-                        {
-                            "text": p["summary"],
-                            "exam": p["exam"],
-                            "source_id": doc["id"],
-                            "page": p["page"],
-                            "url": doc["url"] + "#page=" + str(p["page"]),
-                        }
-                        for p in rows
-                    )
-            if exams and (
-                kind is None
-                or re.search(
-                    r"\b(?:sem(?:ester)?|batch|[a-z]{2,6}\d{3}[a-z]?)\b", question, re.I
-                )
-            ):
+            direct = lookup(question, idx.docs, filters, self.store, scope)
+            if direct is not None:
                 if generation(self.store.public()) != idx.version:
                     return no
-                return {
-                    **no,
-                    "status": "related",
-                    "mode": "exam rows",
-                    "sources": exams,
-                    "claims": claims,
-                    "answer": "Matching papers only. Check the full PDF for revisions.\n"
-                    + "\n".join(c["text"] for c in claims),
-                    "version": idx.version,
-                }
+                return {**no, **direct, "version": idx.version}
         if kind:
             sources = [
                 d for d in idx.docs if scope(d, filters) and listed(d, kind, question)
@@ -670,7 +644,25 @@ class Service:
             )
             for i in keep
         ]
-        answer, usage = generate(question, [claim["text"] for claim in claims])
+        evidence = [claim["text"] for claim in claims]
+        # Don't let the generator infer facts from an OCR fragment with no
+        # support for the requested field, or from a different paper row.
+        weak = bool(
+            top.get("automatic")
+            and focus
+            and not any(focus & focus_words(t) for t in evidence)
+        )
+        weak |= any("exam" in p for p in passages) and "exam" in query_terms
+        if weak:
+            answer = None
+            usage = {
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "engine": "extractive",
+                "fallback": "insufficient_evidence",
+            }
+        else:
+            answer, usage = generate(question, evidence)
         if generation(self.store.public()) != idx.version:
             return no
         sources = [top]
@@ -684,6 +676,9 @@ class Service:
             "claims": claims,
             "answer": answer or "\n".join(p["text"] for p in claims),
             "mode": "hybrid" if remote else idx.mode,
+            "confidence": "insufficient"
+            if weak or usage.get("fallback")
+            else ("check source" if top.get("automatic") else "reviewed"),
             "vector_hits": len(remote),
             "usage": usage,
             "version": idx.version,

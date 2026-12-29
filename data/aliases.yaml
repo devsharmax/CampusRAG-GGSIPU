@@ -1,0 +1,17 @@
+# Stable names only. Dates and paper codes come from active notices.
+subjects:
+  E-Commerce: [e commerce, ecommerce, electronic commerce]
+  Database Management System: [dbms, database management systems, database management]
+  Natural Language Processing: [nlp]
+  Object Oriented Analysis and Design: [ooad]
+  Data Structure and Algorithm: [dsa, data structures and algorithms]
+  Computer Organisation and Architecture: [coa, computer organization and architecture]
+programmes:
+  USAR: [University School of Automation and Robotics]
+  B.Tech: [b tech, btech, bachelor of technology]
+  AI&DS: [aids, ai ds, artificial intelligence and data science]
+  AI&ML: [aiml, ai ml, artificial intelligence and machine learning]
+  CSE: [computer science and engineering]
+  MCA: [master of computer applications]
+  BBA: [bachelor of business administration]
+  MCA SE: [mca software engineering]

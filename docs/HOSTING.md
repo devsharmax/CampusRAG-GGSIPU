@@ -36,3 +36,11 @@ Apply infra/cloud/search.sql after schema.sql. Deploy semantic.ts as campus-sema
 Use the Update GGSIPU notices workflow with bulk set to general, sheets or all to process outstanding eligible listings in batches of 12. It skips previously reviewed files. Inspect the job reports for failed downloads and review the pending queue before publishing ambiguous pages. The scheduled run uses normal mode.
 
 Try “Compare USLLS and USBAS PhD interview dates” for separate, source-checked answers across two schools. Comparisons support two or three named school abbreviations, with one model request per source. A paper query such as “When is PC303?” uses the matching structured row directly. Tables show only available rows. Review the official schedule and any later changes before relying on a date.
+
+## Structured exam answers
+
+Apply infra/cloud/exam_lookup.sql after schema.sql. The read-only function accepts up to 128 paper codes per request. It returns approved rows from the existing two-calendar-month window. The API compares the notice ID, PDF digest, passage position and row content with the catalog snapshot and stops on a mismatch. It also checks the snapshot again before returning the answer.
+
+Edit data/aliases.yaml to add subject and programme spellings. Dates and paper codes come from the live records. For example, “When is my E-Commerce exam?” lists available matches across programmes, while “IT-713” selects one code. The API uses the structured route for known rows, without an LLM call. General questions still use the existing hybrid retrieval and Groq evidence checks.
+
+A reviewed row with previous_date can replace an earlier row for the same course, department, academic year, branch, semester, batch, paper code and subject. Two conflicting sessions without such a link require clarification. A pending change naming the exact code triggers a warning. The system does not infer every possible revision from unstructured PDF text. The confidence labels describe evidence quality and are not statistical probabilities. OCR-derived rows need confirmation in the linked PDF.

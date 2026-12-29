@@ -294,6 +294,9 @@ function App() {
       await refresh();
     if (controller.current !== handle) return;
     const turn = {
+      direct: ["exam rows", "paper clarification"].includes(data?.mode)
+        ? data.answer
+        : null,
       generated: data?.usage?.engine === "generated" ? data.answer : null,
       fallback: data?.usage?.fallback,
       text,
@@ -366,7 +369,14 @@ function App() {
                     .filter((c) => c.exam)
                     .map(({ exam: e, page }, i) => (
                       <tr key={i}>
-                        <td>{date(e.date)}</td>
+                        <td>
+                          {date(e.date)}
+                          {e.previous_date && (
+                            <small className="revision">
+                              Moved from {date(e.previous_date)}
+                            </small>
+                          )}
+                        </td>
                         <td>{e.time}</td>
                         <td>
                           <strong>{e.code}</strong>
@@ -375,8 +385,12 @@ function App() {
                         </td>
                         <td>
                           {e.branch} · Sem {e.semester}
-                          <br />
-                          Batch {e.batch}
+                          {e.batch && (
+                            <>
+                              <br />
+                              Batch {e.batch}
+                            </>
+                          )}
                         </td>
                         <td>
                           <a
@@ -654,6 +668,7 @@ function App() {
                     error,
                     mode,
                     generated,
+                    direct,
                     selection,
                     fallback,
                   },
@@ -670,53 +685,82 @@ function App() {
                         {error
                           ? "Couldn’t verify the answer"
                           : results.length
-                            ? generated
-                              ? "AI answer"
-                              : "From the notices"
+                            ? direct
+                              ? mode === "paper clarification"
+                                ? "Check the official notices"
+                                : "Exam schedule"
+                              : generated
+                                ? "AI answer"
+                                : "From the notices"
                             : collectionQuery(text) === "datesheets"
                               ? "No matching date sheet"
                               : "No verified match"}
                       </strong>
                     </div>
-                    {collectionQuery(text) === "datesheets" && !error && (
-                      <div className="sheet-help">
-                        {results.length === 0 && (
-                          <p>
-                            No date sheet matched{" "}
-                            {Object.values(selection || {})
-                              .filter(Boolean)
-                              .join(" · ") ||
-                              (cat !== "All" ? cat : "this request")}{" "}
-                            {connected
-                              ? "in the past two months"
-                              : "in this snapshot"}
-                            .{" "}
-                          </p>
-                        )}
-                        {results.length > 0 && (
-                          <p>
-                            Check your programme, semester and any later
-                            revisions before using a schedule.
-                          </p>
-                        )}
-                        {(results.length === 0 ||
-                          Object.values(selection || {}).some(Boolean) ||
-                          cat !== "All") && (
-                          <button
-                            className="inline"
-                            disabled={busy}
-                            onClick={() => ask("Show all date sheets", true)}
-                          >
-                            Show all date sheets
-                          </button>
-                        )}{" "}
-                        <Link href="https://www.ipu.ac.in/exam_datesheet.php">
-                          GGSIPU date sheets
-                        </Link>
-                      </div>
-                    )}
+                    {collectionQuery(text) === "datesheets" &&
+                      !error &&
+                      !direct && (
+                        <div className="sheet-help">
+                          {results.length === 0 && (
+                            <p>
+                              No date sheet matched{" "}
+                              {Object.values(selection || {})
+                                .filter(Boolean)
+                                .join(" · ") ||
+                                (cat !== "All" ? cat : "this request")}{" "}
+                              {connected
+                                ? "in the past two months"
+                                : "in this snapshot"}
+                              .{" "}
+                            </p>
+                          )}
+                          {results.length > 0 && (
+                            <p>
+                              Check your programme, semester and any later
+                              revisions before using a schedule.
+                            </p>
+                          )}
+                          {(results.length === 0 ||
+                            Object.values(selection || {}).some(Boolean) ||
+                            cat !== "All") && (
+                            <button
+                              className="inline"
+                              disabled={busy}
+                              onClick={() => ask("Show all date sheets", true)}
+                            >
+                              Show all date sheets
+                            </button>
+                          )}{" "}
+                          <Link href="https://www.ipu.ac.in/exam_datesheet.php">
+                            GGSIPU date sheets
+                          </Link>
+                        </div>
+                      )}
                     {results.length ? (
                       <>
+                        {direct &&
+                          results.every((d) =>
+                            catalog.some(
+                              (x) => x.id === d.id && x.sha256 === d.sha256,
+                            ),
+                          ) && (
+                            <div className="direct-answer">
+                              {claims.length > 1 && (
+                                <small>
+                                  {claims.length} matching entries. Check your
+                                  programme and batch.
+                                </small>
+                              )}
+                              {claims.length > 4 ? (
+                                <p>
+                                  See the complete list of matching dates and
+                                  times below.
+                                </p>
+                              ) : (
+                                <p className="generated">{direct}</p>
+                              )}
+                            </div>
+                          )}
                         {generated &&
                           results.every((d) =>
                             catalog.some(
@@ -725,17 +769,21 @@ function App() {
                           ) && <p className="generated">{generated}</p>}
                         {fallback && (
                           <p className="fallback">
-                            {fallback === "model_unavailable"
-                              ? "The AI service is unavailable."
-                              : "I couldn’t verify the AI response."}{" "}
+                            {fallback === "insufficient_evidence"
+                              ? "The source doesn’t confirm the requested detail."
+                              : fallback === "model_unavailable"
+                                ? "The AI service is unavailable."
+                                : "I couldn’t verify the AI response."}{" "}
                             Showing the source text below.
                           </p>
                         )}
                         <small>
                           {results.length}{" "}
                           {results.length === 1 ? "notice" : "notices"} ·{" "}
-                          {mode || "Offline snapshot"} · Check for later
-                          revisions before acting.
+                          {direct
+                            ? "Official timetable"
+                            : mode || "Offline snapshot"}{" "}
+                          · Check for later revisions before acting.
                         </small>
                         {results.map((d) =>
                           catalog.some(
@@ -743,7 +791,7 @@ function App() {
                           ) ? (
                             card(
                               d,
-                              true,
+                              mode !== "paper clarification",
                               claims?.filter((c) => c.source_id === d.id),
                             )
                           ) : (
@@ -754,6 +802,8 @@ function App() {
                           ),
                         )}
                       </>
+                    ) : direct ? (
+                      <p>{direct}</p>
                     ) : !error &&
                       collectionQuery(text) === "datesheets" ? null : (
                       <p>

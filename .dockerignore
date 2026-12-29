@@ -8,3 +8,4 @@
 !api.py
 !retrieval.py
 **/__pycache__
+!data/aliases.yaml

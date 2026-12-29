@@ -6,6 +6,7 @@ from shutil import copyfile
 root = Path(__file__).resolve().parents[1]
 out = root / "runtime" / "vercel"
 files = {
+    "data/aliases.yaml": "data/aliases.yaml",
     "infra/cloud/vercel.json": "vercel.json",
     "infra/cloud/entry.py": "api/index.py",
     "api.py": "server.py",
@@ -21,6 +22,7 @@ for name in (
     "engine",
     "reader",
     "sheets",
+    "papers",
     "vectors",
 ):
     files[f"campus/{name}.py"] = f"campus/{name}.py"
@@ -29,7 +31,7 @@ for name in ("search", "scope", "notices"):
 for src, dest in files.items():
     (out / dest).parent.mkdir(parents=True, exist_ok=True)
     copyfile(root / src, out / dest)
-packages = ("fastapi", "httpx", "numpy", "sqlalchemy", "pydantic", "tzdata")
+packages = ("fastapi", "httpx", "numpy", "sqlalchemy", "pydantic", "tzdata", "pyyaml")
 (out / "requirements.txt").write_text(
     "".join(
         line
