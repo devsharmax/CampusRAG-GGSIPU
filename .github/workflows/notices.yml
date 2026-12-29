@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   collect:
-    if: github.repository == 'devsharmax/CampusRAG-GGSIPU' && github.ref == 'refs/heads/main'
+    if: github.repository == 'devsharmax/UniQuery-RAG' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:

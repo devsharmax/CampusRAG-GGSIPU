@@ -1,6 +1,6 @@
 # UniQuery-RAG hosting
 
-[Open the public site](https://uniquery-rag.vercel.app/) · [Check the current catalog](https://uniquery-rag.vercel.app/health/ready) · [View collector runs](https://github.com/devsharmax/CampusRAG-GGSIPU/actions/workflows/notices.yml)
+[Open the public site](https://uniquery-rag.vercel.app/) · [Check the current catalog](https://uniquery-rag.vercel.app/health/ready) · [View collector runs](https://github.com/devsharmax/UniQuery-RAG/actions/workflows/notices.yml)
 
 ## Production
 

@@ -29,7 +29,7 @@ The server checks for new notices hourly. Some PDFs have only a few searchable p
 Use Python 3.12, Git and Docker Compose v2. Run the commands from the checkout. First startup needs internet access for images, dependencies and roughly 45 MB of retrieval models and 469 MiB of generator weights. No paid API is required.
 
 ```bash
-git clone https://github.com/devsharmax/CampusRAG-GGSIPU.git UniQuery-RAG
+git clone https://github.com/devsharmax/UniQuery-RAG.git UniQuery-RAG
 cd UniQuery-RAG
 python tools/configure.py
 docker compose up -d --build

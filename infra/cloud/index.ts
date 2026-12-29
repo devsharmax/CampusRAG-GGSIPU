@@ -4,7 +4,7 @@ import postgres from "npm:postgres@3.4.7";
 
 const issuer = "https://token.actions.githubusercontent.com";
 const jwks = createRemoteJWKSet(new URL(issuer + "/.well-known/jwks"));
-const repo = "devsharmax/CampusRAG-GGSIPU";
+const repo = "devsharmax/UniQuery-RAG";
 const db = postgres(Deno.env.get("SUPABASE_DB_URL")!, {
   prepare: false,
   max: 1,
