@@ -82,6 +82,8 @@ npm run build
 cd ..
 python -m unittest discover -s tests -v
 python -m eval.run
+# Optional six additional public timetable probes
+python -m eval.run --live
 python -m pip install playwright
 python -m playwright install chromium
 python tests/browser.py
@@ -110,7 +112,7 @@ The service uses 404 for absent notices, 413 for missing or excessive request le
 ## Project guide
 
 - [Operations, collection, backups and release](docs/OPERATIONS.md)
-- [Evaluation results and limitations](docs/EVALUATION.md) · [Raw measurements](eval/results.json)
+- [Interactive checks](eval/report.html) · [Evaluation results and limitations](docs/EVALUATION.md) · [Raw measurements](eval/results.json)
 - [Phase 0 lab](PHASE0.md) · [GGSIPU analysis](PHASE1.md) · [Build lessons and troubleshooting](docs/LESSONS.md)
 - [Portfolio, demo script and interview guide](docs/PORTFOLIO.md) · [Mobile screenshot](docs/offline.png)
 - [Original roadmap and cost estimates](ROADMAP.md) describes targets. The implementation and measured results above describe what runs today.

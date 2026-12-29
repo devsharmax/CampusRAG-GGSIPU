@@ -1,8 +1,22 @@
 # CampusRAG evaluation
 
-**Decision** · Use hybrid retrieval with reviewed extracts for a limited demonstration. The cross-encoder improved mean reciprocal rank by 0.0145 but added about 279 ms to median search time. Keep the review queue. An OCR error in a real exam code illustrates why the system needs it.
+**Decision** · Use hybrid retrieval with reviewed extracts for a limited demonstration. The cross-encoder improved mean reciprocal rank by 0.0145 but added about 112 ms to median search time. Keep the review queue. An OCR error in a real exam code illustrates why the system needs it.
 
-## What was measured
+## Reproduce the checks
+
+With the project requirements and retrieval models installed, run `python -m eval.run` from the repository root. This runs 64 seed questions plus 30 [timetable cases](../eval/exams.yaml), using a temporary database and local models with generation disabled. Open [report.html](../eval/report.html) locally to filter cases or read [results.json](../eval/results.json). Both files are replaced on each run. GitHub Actions runs the local suite and retains both files even when the evaluation fails.
+
+Use `python -m eval.run --live` for six additional read-only requests to the public question endpoint. These repeat six timetable cases and measure client round-trip time. After the two-month window closes, old references can stop matching. Review the official source and its applicable revision before updating a dated label. Never restore expired notices to satisfy a benchmark.
+
+### Timetable checks
+
+The [paper references](../eval/exams.py) use specific rows from the USAR revision, MCA SE, BBA CAM and USICT schedules. A simulated adapter returns matching structured records. Synthetic variants test a partial revision, disagreement, a pending correction, automatic extraction, a changed snapshot and a database outage. The six live cases exercise the deployed API separately. No documents are uploaded or modified by the evaluator.
+
+A positive timetable check compares the complete answer lines irrespective of ordering, the exact multiset of paper fields, the row-to-page association, official URL, confidence label and SQL route with zero generation tokens. Intentional wording changes can require updating the expected template. A negative check requires a refusal without a paper claim or asserted date. The 28 local abstention cases are a subset of the 94 checks. Each failure is listed in the JSON. The command exits unsuccessfully on any case failure, a failed relative-date probe or raw hybrid recall@5 below 95%.
+
+The run recorded here passed 94 local checks and 6 repeat API probes. The six live requests took a median 4.46 seconds including networking. This small development set does not test free-form Groq reasoning, OCR accuracy, ingestion completeness or all real student queries.
+
+## Seed retrieval experiment
 
 [64 development questions](../eval/cases.json) refer to [30 selected university notices](../data/notices.json) in generation `6d6d9067abd2e1d10b97`. Each positive row identifies the question, expected notice, PDF page and a required answer fragment. A null notice means there should be no claim. The authors used these questions during development. The sample is small, deliberately chosen and subject to tuning bias. It cannot estimate campus-wide accuracy.
 
@@ -10,10 +24,10 @@
 
 |Search mode|Precision@5|Recall@5|MRR|NDCG@5|Median search time|
 |---|---:|---:|---:|---:|---:|
-|BM25|0.20|1.00|0.9511|0.9636|0.35 ms|
-|MiniLM cosine|0.1870|0.9348|0.9002|0.9027|2.95 ms|
-|Hybrid rank fusion|0.20|1.00|0.9529|0.9651|2.16 ms|
-|Hybrid + cross-encoder|0.20|1.00|0.9674|0.9759|281.11 ms|
+|BM25|0.20|1.00|0.9511|0.9636|0.18 ms|
+|MiniLM cosine|0.1870|0.9348|0.9002|0.9027|1.61 ms|
+|Hybrid rank fusion|0.20|1.00|0.9529|0.9651|1.63 ms|
+|Hybrid + cross-encoder|0.20|1.00|0.9674|0.9759|113.79 ms|
 
 Each question has one labeled relevant notice. At rank r, a hit in the first five contributes 1/5 to precision, 1 to recall and 1/log₂(r+1) to normalized discounted cumulative gain. At rank six or worse those contributions are zero. MRR averages 1/r over questions with zero for missing answers. Thus 0.20 is the maximum precision@5 here. Measure precision on the returned evidence separately. Small timing differences can reflect noise in a single run.
 
@@ -34,7 +48,7 @@ The measured unsupported response rate on the negative subset was 0/18. A semant
 
 ## Latency and cost
 
-The hybrid service took a median **5.18 ms** and p95 **9.64 ms** in process after index initialization. An earlier local HTTP check on the original 11-notice pilot sent five repeated question types across five concurrent clients. All 200 responses included claims, with zero throttles or server errors and **49.88 ms p95** among successful replies. The local request cap was raised for this isolated check. This does not measure internet latency, cold start, unique workloads or sustained capacity.
+The hybrid service took a median **4.49 ms** and p95 **6.17 ms** in process after index initialization. An earlier local HTTP check on the original 11-notice pilot sent five repeated question types across five concurrent clients. All 200 responses included claims, with zero throttles or server errors and **49.88 ms p95** among successful replies. The local request cap was raised for this isolated check. This does not measure internet latency, cold start, unique workloads or sustained capacity.
 
 The model API charge in this configuration was USD 0 per query. CPU, hosting, storage, network and reviewer time remain real costs. With a paid selector, multiply input and output tokens by their respective prices per million, add and divide by one million. Record fallbacks separately.
 
