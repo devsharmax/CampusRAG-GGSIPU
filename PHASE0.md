@@ -6,7 +6,7 @@
 
 ## 1 · Prepare an isolated environment
 
-From the extracted CampusRAG directory on Linux or macOS, check Python 3.12 and Git. If missing, install from [Python](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads). On Ubuntu 24.04 you can use the first command below if needed.
+From the extracted UniQuery-RAG directory on Linux or macOS, check Python 3.12 and Git. If missing, install from [Python](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads). On Ubuntu 24.04 you can use the first command below if needed.
 
 ```bash
 sudo apt install python3 python3-venv git
@@ -90,7 +90,7 @@ git init
 git status --short
 git add .gitignore ROADMAP.md PHASE0.md labs/phase0.py
 git diff --cached
-git commit -m "Add retrieval lab and CampusRAG development roadmap"
+git commit -m "Add retrieval lab and UniQuery-RAG development roadmap"
 ```
 
 ## 6 · Review gate

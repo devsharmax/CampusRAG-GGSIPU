@@ -1,4 +1,4 @@
-# CampusRAG | Engineering roadmap
+# UniQuery-RAG | Engineering roadmap
 
 **First release** • A student can search one approved public notice collection, ask a question, inspect the supporting passage and follow its dated link. If the evidence is missing, stale or ambiguous, the system explains the gap. Never imply complete campus coverage.
 
@@ -119,7 +119,7 @@ Index status, publication date and common scope filters. Keep anonymous chat sta
 See README.md for the working prototype. Paths below describe the planned production layout.
 
 ```text
-CampusRAG/
+UniQuery-RAG/
   ROADMAP.md
   PHASE0.md
   labs/phase0.py

@@ -1,4 +1,4 @@
-# CampusRAG engineering lab
+# UniQuery-RAG engineering lab
 
 Use [the fundamentals lab](../PHASE0.md), then [the source analysis](../PHASE1.md). The [30-day plan](../ROADMAP.md#phase-dependencies-effort-and-commit-milestones) gives prerequisites, hours, proposed commits and release gates for each phase. The gates describe what to check before widening access. The [evaluation report](EVALUATION.md) distinguishes completed tests from outstanding validation.
 

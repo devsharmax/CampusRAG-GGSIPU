@@ -4,7 +4,7 @@
 !campus/*.py
 !data/
 !data/*.json
-!CampusRAG.html
+!UniQuery-RAG.html
 !api.py
 !retrieval.py
 **/__pycache__

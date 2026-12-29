@@ -1,1 +1,1 @@
-"""CampusRAG server and ingestion worker."""
+"""UniQuery-RAG server and ingestion worker."""

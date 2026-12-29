@@ -1,4 +1,4 @@
-# Running and reviewing CampusRAG
+# Running and reviewing UniQuery-RAG
 
 ## Pick one database
 

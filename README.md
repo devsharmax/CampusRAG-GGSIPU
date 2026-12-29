@@ -1,12 +1,12 @@
-# CampusRAG · GGSIPU
+# UniQuery-RAG · GGSIPU
 
-CampusRAG helps students at Guru Gobind Singh Indraprastha University (GGSIPU) find exam dates, deadlines and answers in official notices.<br>
+UniQuery-RAG helps students at Guru Gobind Singh Indraprastha University (GGSIPU) find exam dates, deadlines and answers in official notices.<br>
 It combines SQL lookups with keyword and semantic search, then links answers to the relevant PDF pages.<br>
-**[Try CampusRAG live](https://campusrag-ggsipu.vercel.app/)** · [Hosting and updates](docs/HOSTING.md)
+**[Try UniQuery-RAG live](https://uniquery-rag.vercel.app/)** · [Hosting and updates](docs/HOSTING.md)
 
-CampusRAG is an independent student project. Check [GGSIPU](https://www.ipu.ac.in/) for revisions and read the [university disclaimer](https://www.ipu.ac.in/disclaimer.php) before relying on a schedule.
+UniQuery-RAG is an independent student project. Check [GGSIPU](https://www.ipu.ac.in/) for revisions and read the [university disclaimer](https://www.ipu.ac.in/disclaimer.php) before relying on a schedule.
 
-![CampusRAG chat interface](docs/server.png)
+![UniQuery-RAG chat interface](docs/server.png)
 
 ## Search the last two months
 
@@ -20,7 +20,7 @@ The server checks for new notices hourly. Some PDFs have only a few searchable p
 
 |Mode|Start|Capabilities|
 |---|---|---|
-|Standalone|Open the downloaded **CampusRAG.html** in a browser|Embedded snapshot, local BM25 keyword search, saved notices and category filters. Internet needed for original PDFs.|
+|Standalone|Open the downloaded **UniQuery-RAG.html** in a browser|Embedded snapshot, local BM25 keyword search, saved notices and category filters. Internet needed for original PDFs.|
 |Docker|Run the setup commands below|React, FastAPI, PostgreSQL, verified neural models, exact cosine + BM25 fusion, streaming, review CLI and hourly worker.|
 |Local Python|Follow [development setup](#development-setup)|SQLite by default, optional PostgreSQL, Chroma, Qdrant and constrained LLM.|
 
@@ -29,8 +29,8 @@ The server checks for new notices hourly. Some PDFs have only a few searchable p
 Use Python 3.12, Git and Docker Compose v2. Run the commands from the checkout. First startup needs internet access for images, dependencies and roughly 45 MB of retrieval models and 469 MiB of generator weights. No paid API is required.
 
 ```bash
-git clone https://github.com/devsharmax/CampusRAG-GGSIPU.git
-cd CampusRAG-GGSIPU
+git clone https://github.com/devsharmax/CampusRAG-GGSIPU.git UniQuery-RAG
+cd UniQuery-RAG
 python tools/configure.py
 docker compose up -d --build
 docker compose ps
@@ -113,7 +113,7 @@ The service uses 404 for absent notices, 413 for missing or excessive request le
 
 ## Future scope
 
-The next step is to help students ask questions with typos, incomplete sentences or a mix of Hindi and English. For example, CampusRAG could interpret “meri ecomerce ki exm kb h?” as “When is my E-Commerce exam?”
+The next step is to help students ask questions with typos, incomplete sentences or a mix of Hindi and English. For example, UniQuery-RAG could interpret “meri ecomerce ki exm kb h?” as “When is my E-Commerce exam?”
 
 - **Conditional query rewriting.** Keep direct SQL lookups for clear questions. For unclear wording, ask the LLM to rewrite the question while preserving paper codes, dates, semesters and batch years.
 - **Fallback search.** If an exact lookup fails, run BM25 keyword search and vector search in parallel. Use the combined results to identify likely subjects, then check the matching SQL records and applicable revisions before giving a date or time.

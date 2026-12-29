@@ -54,7 +54,7 @@ const listings = {
   "Date sheets": "exam_datesheet.php",
   Admissions: "adm2026/adm2026notices.php",
 };
-const pages = ["Ask CampusRAG", "Notice board", "Saved notices"];
+const pages = ["Ask UniQuery-RAG", "Notice board", "Saved notices"];
 const date = (s) =>
   new Date(s + "T12:00:00Z").toLocaleDateString("en-GB", {
     day: "numeric",
@@ -520,7 +520,7 @@ function App() {
       <aside>
         <div className="brand">
           <Logo />
-          Campus<span>RAG</span>
+          UniQuery<span>-RAG</span>
         </div>
         <button className="new" onClick={() => nav(0)}>
           <Plus size={19} />

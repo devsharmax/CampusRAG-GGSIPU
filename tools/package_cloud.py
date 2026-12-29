@@ -10,7 +10,7 @@ files = {
     "infra/cloud/vercel.json": "vercel.json",
     "infra/cloud/entry.py": "api/index.py",
     "api.py": "server.py",
-    "CampusRAG.html": "public/index.html",
+    "UniQuery-RAG.html": "public/index.html",
     "retrieval.py": "retrieval.py",
 }
 for name in (

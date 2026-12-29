@@ -38,4 +38,4 @@ class TestSnapshot(unittest.TestCase):
                 self.assertTrue(p['summary'])
 
     def test_frontend(self):
-        self.assertIn('CampusRAG', client.get('/').text)
+        self.assertIn('UniQuery-RAG', client.get('/').text)

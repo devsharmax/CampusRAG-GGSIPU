@@ -1,4 +1,4 @@
-# CampusRAG evaluation
+# UniQuery-RAG evaluation
 
 **Decision** · Use hybrid retrieval with reviewed extracts for a limited demonstration. The cross-encoder improved mean reciprocal rank by 0.0145 but added about 112 ms to median search time. Keep the review queue. An OCR error in a real exam code illustrates why the system needs it.
 

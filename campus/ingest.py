@@ -26,7 +26,7 @@ FEEDS = {
     "adm2026/adm2026notices.php": "Admissions",
     "notices.php": "Campus",
 }
-AGENT = "CampusRAG/1.0"
+AGENT = "UniQuery-RAG/1.0"
 SKIP = re.compile(
     r"enrol+ment|roll no|shortlist|viva voce|list of (?:applicants|candidates)|exempted candidates|placement drive|result of|duty chart|transfer/posting|oral examination/evaluation|interview for the post|status of application|withdrawal refund order|refund of balance fee|ph[.]?d[.]? notification|empanelment of|held in (?:january|february|march|april|may|june|july|august|september|october|november|december)",
     re.I,

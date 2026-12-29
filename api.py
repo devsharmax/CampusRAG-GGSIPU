@@ -20,7 +20,7 @@ from campus.generate import endpoint
 from retrieval import ROOT, tokenize
 
 app = FastAPI(
-    title="CampusRAG · GGSIPU",
+    title="UniQuery-RAG · GGSIPU",
     version="1.0",
     docs_url="/docs" if os.getenv("APP_ENV") != "production" else None,
     redoc_url=None,
@@ -120,7 +120,7 @@ async def observe(request, call_next):
 
 @app.get("/")
 def home():
-    return FileResponse(ROOT / "CampusRAG.html")
+    return FileResponse(ROOT / "UniQuery-RAG.html")
 
 
 @app.get("/health/live")

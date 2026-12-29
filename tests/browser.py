@@ -14,7 +14,7 @@ with sync_playwright() as p:
             page.goto("http://127.0.0.1:8317/")
         else:
             page.context.set_offline(True)
-            page.set_content(Path("CampusRAG.html").read_text(encoding="utf-8"))
+            page.set_content(Path("UniQuery-RAG.html").read_text(encoding="utf-8"))
         page.set_default_timeout(3500)
         expect(page.locator("h1")).to_contain_text("GGSIPU")
         expect(page.locator("footer")).to_contain_text("30 notices")
@@ -50,7 +50,7 @@ with sync_playwright() as p:
         expect(page.locator("article")).to_have_count(1)
         if width < 780:
             page.get_by_label("Toggle sidebar").click()
-        page.get_by_text("Ask CampusRAG", exact=True).first.click()
+        page.get_by_text("Ask UniQuery-RAG", exact=True).first.click()
         page.get_by_label("Question", exact=True).fill("When is PES 901?")
         page.get_by_label("Question", exact=True).press("Enter")
         expect(page.locator("article").last).to_contain_text("24 December 2026")

@@ -1,4 +1,4 @@
-"""Bounded load check for a local CampusRAG deployment only."""
+"""Bounded load check for a local UniQuery-RAG deployment only."""
 
 from concurrent.futures import ThreadPoolExecutor
 import json, time

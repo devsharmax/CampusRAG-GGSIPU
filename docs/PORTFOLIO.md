@@ -1,8 +1,8 @@
-# Presenting CampusRAG
+# Presenting UniQuery-RAG
 
 ## Project explanation
 
-A student who searches for “revised exam” still needs to find the right programme, paper code and row. CampusRAG narrows the search to reviewed GGSIPU notices and shows the original page beside the answer. A search for an unsupported programme should leave the student with a clear indication of the gap.
+A student who searches for “revised exam” still needs to find the right programme, paper code and row. UniQuery-RAG narrows the search to reviewed GGSIPU notices and shows the original page beside the answer. A search for an unsupported programme should leave the student with a clear indication of the gap.
 
 The project includes a React interface, a FastAPI service, a PostgreSQL catalog and a scheduled collection worker. A reviewer checks new PDF content before publication. Keyword search preserves exact codes. Sentence embeddings help with alternate wording. The server combines rankings and returns approved excerpts, with an optional language model for passage selection. A separate browser-only version demonstrates the search experience offline.
 
@@ -12,7 +12,7 @@ Start with the [server build](../README.md#docker-quick-start) on the bundled sn
 
 |Time|On screen|Narration|
 |---|---|---|
-|0:00–0:20|[Home screen](server.png), notice count and upload date|“I built CampusRAG to answer a narrow question. Which row in a university notice applies to me? This independent demo covers 30 selected GGSIPU notices. It cannot confirm the latest schedule.”|
+|0:00–0:20|[Home screen](server.png), notice count and upload date|“I built UniQuery-RAG to answer a narrow question. Which row in a university notice applies to me? This independent demo covers 30 selected GGSIPU notices. It cannot confirm the latest schedule.”|
 |0:20–0:55|Ask “When are the revised USAR B.Tech exams?” Open Source details and page 2.|“This notice has two groups of rescheduled papers. The second page lists ARD305. I can check the batch and time in the original table. The issue date, upload date and exam date describe three different events.”|
 |0:55–1:15|Ask “When is MBA counselling?”|“The collection includes an MPO counselling notice. It would be misleading to give that date to an MBA student. Here the service tells me it lacks a verified match.”|
 |1:15–1:35|Open all notices, search AP-223, save the match. Show [mobile view](offline.png).|“A student who knows the paper code can search directly and save the notice on this device. The standalone file works offline for this snapshot. Original PDFs still require a connection.”|

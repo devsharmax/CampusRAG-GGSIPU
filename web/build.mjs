@@ -23,6 +23,6 @@ const license = readFileSync(
   "utf8",
 );
 writeFileSync(
-  "../CampusRAG.html",
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>CampusRAG · GGSIPU notice assistant</title><style>/* ${license} */ @font-face{font-family:DM;src:url(data:font/woff2;base64,${font});font-weight:100 1000}${css}</style></head><body><div id="root"></div><script>${out.outputFiles[0].text.replaceAll("</script", "<\\/script")}</script></body></html>`,
+  "../UniQuery-RAG.html",
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>UniQuery-RAG · GGSIPU notice assistant</title><style>/* ${license} */ @font-face{font-family:DM;src:url(data:font/woff2;base64,${font});font-weight:100 1000}${css}</style></head><body><div id="root"></div><script>${out.outputFiles[0].text.replaceAll("</script", "<\\/script")}</script></body></html>`,
 );

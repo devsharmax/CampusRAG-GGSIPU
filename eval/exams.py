@@ -262,7 +262,7 @@ def evaluate(live=False):
         try:
             if live:
                 res = httpx.post(
-                    "https://campusrag-ggsipu.vercel.app/v1/ask",
+                    "https://uniquery-rag.vercel.app/v1/ask",
                     json={"question": case["q"], **case.get("filters", {})},
                     timeout=45,
                 )
