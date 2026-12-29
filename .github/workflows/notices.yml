@@ -1,6 +1,12 @@
 name: Update GGSIPU notices
 on:
   workflow_dispatch:
+    inputs:
+      bulk:
+        description: Process remaining public PDFs
+        type: choice
+        options: [normal, general, sheets, all]
+        default: normal
   schedule:
     - cron: "17 * * * *"
 permissions:
@@ -13,7 +19,7 @@ jobs:
   collect:
     if: github.repository == 'devsharmax/CampusRAG-GGSIPU' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,4 +31,10 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr-eng tesseract-ocr
       - run: python -m pip install -r requirements.txt
       - name: Check four listings and index eligible pages
+        if: github.event_name == 'schedule' || inputs.bulk == 'normal'
         run: python -m campus.cloud_sync
+      - name: Backfill eligible notices in batches
+        if: github.event_name == 'workflow_dispatch' && inputs.bulk != 'normal'
+        env:
+          BULK_GROUP: ${{ inputs.bulk }}
+        run: python -m campus.backfill
