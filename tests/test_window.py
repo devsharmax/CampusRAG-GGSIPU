@@ -89,6 +89,44 @@ class WindowTest(unittest.TestCase):
             len(self.service.ask("all notices of past 2 months", {})["sources"]), 30
         )
 
+    def test_school_sheets(self):
+        def add(key, title, department=None):
+            doc = {
+                **SEEDS[0],
+                "id": key,
+                "original": title,
+                "category": "Exams",
+                "department": department,
+                "course": None,
+                "passages": [],
+                "link_only": True,
+            }
+            with self.store.db.begin() as c:
+                self.store.write(c, key, {"status": "approved", "doc": doc})
+
+        add("robotics", "Final Date Sheet B.Tech (A&R, AI&DS, IIOT & AIML)")
+        add("architecture", "Final Datesheet of B.ARCH")
+        add("planning", "Final date sheet Master of Planning")
+        add("research", "Final date sheet for Ph.D. (USAP, USBT)")
+        add("old", "Proposed Date Sheet for B.Arch")
+        add("metadata", "Final date sheet for programmes", "USAR")
+
+        def ids(q, **filters):
+            return [d["id"] for d in self.service.ask(q, filters)["sources"]]
+
+        self.assertEqual(ids("USAR datesheet")[0], "robotics")
+        self.assertIn("metadata", ids("give me the USAR time table"))
+        self.assertEqual(ids("USAP datesheet")[0], "architecture")
+        self.assertEqual(
+            ids("datesheet", department="USAP", course="B.Arch")[0], "architecture"
+        )
+        self.assertIn(
+            "planning", ids("University School of Architecture and Planning datesheet")
+        )
+        self.assertNotIn("old", ids("USAP datesheet"))
+        self.assertFalse(ids("USAR datesheet", department="USARD"))
+        self.assertFalse(ids("USAP datesheet", category="Admissions"))
+
     def test_calendar_expiry(self):
         from datetime import date
         from campus.store import active_upload

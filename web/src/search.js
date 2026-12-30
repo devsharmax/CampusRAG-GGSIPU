@@ -22,18 +22,36 @@ export function collectionQuery(question) {
   )?.[0];
 }
 
+function sheetTokens(text) {
+  for (const [alias, pattern] of Object.entries(config.sheetAliases))
+    text = text.replace(new RegExp("\\b(?:" + pattern + ")\\b", "gi"), alias);
+  return tokens(text);
+}
+
 function listed(d, kind, q) {
-  if (kind === "datesheets")
+  if (kind === "datesheets") {
+    const tags = new Set(
+      sheetTokens(
+        [d.original, d.department, d.course].filter(Boolean).join(" "),
+      ),
+    );
+    for (const [school, groups] of Object.entries(config.sheetSchools))
+      if (
+        !d.department &&
+        groups.some((group) => group.every((k) => tags.has(k)))
+      )
+        tags.add(school);
+    for (const [programme, field] of Object.entries(config.sheetProgrammes))
+      if (tags.has(programme)) tags.add(field);
     return (
       d.category === "Exams" &&
       new RegExp(config.sheetTitle, "i").test(d.original) &&
       !new RegExp(config.sheetExclude, "i").test(d.original) &&
-      tokens(q).every(
-        (t) =>
-          config.sheetIgnore.split(" ").includes(t) ||
-          tokens(d.original).includes(t),
+      sheetTokens(q).every(
+        (t) => config.sheetIgnore.split(" ").includes(t) || tags.has(t),
       )
     );
+  }
   if (kind === "notices") return true;
   if (kind === "interviews")
     return (

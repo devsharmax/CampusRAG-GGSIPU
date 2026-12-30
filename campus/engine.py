@@ -11,7 +11,7 @@ from retrieval import CONFIG, build_index, tokenize
 from .generate import generate, focus_words, question_focus
 from .models import ENC, RANK, paths
 from .store import generation
-from .sheets import sheet_terms, matches
+from .sheets import sheet_terms, matches, sheet_order, sheet_tokens
 from .papers import lookup
 from .vectors import Vectors, predict, windows
 
@@ -45,7 +45,7 @@ def collection_query(question):
 def listed(doc, kind, question=""):
     if kind == "datesheets":
         return doc["category"] == "Exams" and matches(
-            doc["original"], sheet_terms(question) or set()
+            doc, sheet_terms(question) or set()
         )
     if kind == "notices":
         return True
@@ -479,10 +479,28 @@ class Service:
                 if generation(self.store.public()) != idx.version:
                     return no
                 return {**no, **direct, "version": idx.version}
-        if kind:
+        if kind == "datesheets":
+            # Filter the complete PDFs independently of which rows have been extracted.
+            filters = dict(filters)
+            required = sheet_terms(question)
+            for field in ("department", "course"):
+                value = filters.pop(field, None)
+                if value and value != "All":
+                    required.update(sheet_tokens(value) or {value.lower()})
+            sources = [
+                d
+                for d in idx.docs
+                if d["category"] == "Exams"
+                and scope(d, filters)
+                and matches(d, required)
+            ]
+            if required:
+                sources.sort(key=lambda d: sheet_order(d, required))
+        elif kind:
             sources = [
                 d for d in idx.docs if scope(d, filters) and listed(d, kind, question)
             ]
+        if kind:
             if kind == "notices" and re.search(r"\b30\b", question):
                 sources = sources[:30]
             if kind == "datesheets" and not sources:

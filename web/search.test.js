@@ -65,3 +65,26 @@ test("Date sheets exclude marks and admit card notices", () => {
     ["usar"],
   );
 });
+
+test("School timetable queries include programme titles and ignore drafts", () => {
+  const candidates = [
+    { original: "Final date sheet of B.ARCH" },
+    { original: "Proposed date sheet of B.ARCH" },
+    { original: "Final datesheet for B.Tech (A&R, AI&DS, IIOT & AIML)" },
+    {
+      original: "Final date sheet for postgraduate students",
+      department: "USAR",
+    },
+  ].map((d) => ({ ...d, category: "Exams" }));
+  assert.deepEqual(localResults("USAP datesheet", "All", index, candidates), [
+    candidates[0],
+  ]);
+  assert.deepEqual(
+    localResults("USAR datesheet", "All", index, candidates),
+    candidates.slice(2),
+  );
+  assert.deepEqual(
+    localResults("USARD datesheet", "All", index, candidates),
+    [],
+  );
+});

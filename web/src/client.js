@@ -1,4 +1,4 @@
-import { snapshot, localResults, localClaims } from "./search";
+import { snapshot, localResults, localClaims, collectionQuery } from "./search";
 export const origin =
   document.querySelector('meta[name="campus-api"]')?.content || "";
 export const connected = ["https:", "http:"].includes(location.protocol);
@@ -34,7 +34,12 @@ export async function requestAnswer(
       INDEX,
       snapshot.filter((d) => eligible(d, filters)),
     );
-    return { sources, claims: localClaims(question, sources) };
+    return {
+      sources,
+      claims: localClaims(question, sources),
+      mode:
+        collectionQuery(question) === "datesheets" ? "datesheets" : undefined,
+    };
   }
   const r = await fetch(origin + "/v1/ask/stream", {
     method: "POST",

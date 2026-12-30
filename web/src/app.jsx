@@ -314,7 +314,7 @@ function App() {
     choose(id);
     loading(false);
   }
-  function card(d, expanded = false, claims) {
+  function card(d, expanded = false, claims, sheet = false) {
     return (
       <article key={d.id}>
         <div className="row">
@@ -328,7 +328,7 @@ function App() {
           {bookmark(d)}
         </div>
         <button className="title" onClick={() => show(d)}>
-          {d.label}
+          {sheet ? d.original : d.label}
           <ChevronRight size={17} />
         </button>
         {d.link_only && (
@@ -720,15 +720,14 @@ function App() {
                               revisions before using a schedule.
                             </p>
                           )}
-                          {(results.length === 0 ||
-                            Object.values(selection || {}).some(Boolean) ||
+                          {(Object.values(selection || {}).some(Boolean) ||
                             cat !== "All") && (
                             <button
                               className="inline"
                               disabled={busy}
-                              onClick={() => ask("Show all date sheets", true)}
+                              onClick={() => ask(text, true)}
                             >
-                              Show all date sheets
+                              Retry without filters
                             </button>
                           )}{" "}
                           <Link href="https://www.ipu.ac.in/exam_datesheet.php">
@@ -791,8 +790,10 @@ function App() {
                           ) ? (
                             card(
                               d,
-                              mode !== "paper clarification",
+                              mode !== "paper clarification" &&
+                                mode !== "datesheets",
                               claims?.filter((c) => c.source_id === d.id),
+                              mode === "datesheets",
                             )
                           ) : (
                             <p key={d.id}>
