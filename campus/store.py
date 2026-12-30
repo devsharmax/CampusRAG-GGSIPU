@@ -111,6 +111,16 @@ def active_upload(uploaded, today):
     return start <= today < end
 
 
+def retry_sheet(row):
+    return bool(
+        row.get("status") == "pending"
+        and not row.get("related")
+        and not row.get("reviewed")
+        and row.get("parser_version") != "grid2"
+        and re.search(r"date[ -]*sheet|time[ -]*table", row["doc"]["original"], re.I)
+    )
+
+
 class Store:
     def __init__(self, url=None):
         HOME.mkdir(parents=True, exist_ok=True)
@@ -227,6 +237,19 @@ class Store:
                     if k not in ("listings", "category")
                 )
             ):
+                if automatic and retry_sheet(row) and pages:
+                    public = automatic_document(row["doc"], pages)
+                    updated = {
+                        **row,
+                        "pages": pages,
+                        "parser_version": "grid2",
+                        "seen": now(),
+                        "headers": headers,
+                    }
+                    if public:
+                        updated.update(doc=public, status="approved", indexed_at=now())
+                    self.write(c, meta["id"], updated)
+                    return "indexed" if public else "pending"
                 self.touch(c, meta["id"], row, headers)
                 return "unchanged"
             # Different URLs can point to one PDF or to conflicting revisions.
@@ -250,6 +273,7 @@ class Store:
                     )
             obj = {
                 "related": related,
+                "parser_version": "grid2" if automatic else None,
                 "doc": {**meta, "sha256": digest},
                 "pages": pages,
                 "status": "pending",

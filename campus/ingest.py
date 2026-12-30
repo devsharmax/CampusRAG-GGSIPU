@@ -17,7 +17,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from .archive import archive_pdf
-from .store import HOME, SEEDS, official
+from .store import HOME, SEEDS, official, retry_sheet
 
 BASE = "https://www.ipu.ac.in/"
 FEEDS = {
@@ -129,7 +129,18 @@ def extract(file):
     env["OPENBLAS_NUM_THREADS"] = "1"
     env["OMP_THREAD_LIMIT"] = "1"
     cmd = [sys.executable, "-I", str(Path(__file__).with_name("extract.py")), str(file)]
-    output = subprocess.run(cmd, timeout=120, check=True, capture_output=True, env=env)
+    env["OPENCV_FOR_THREADS_NUM"] = "1"
+    try:
+        output = subprocess.run(
+            cmd, timeout=120, check=True, capture_output=True, env=env
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        if env.pop("CAMPUS_RAPID_OCR", None) != "1":
+            raise
+        logging.warning("Retrying PDF without optional OCR")
+        output = subprocess.run(
+            cmd, timeout=120, check=True, capture_output=True, env=env
+        )
     return json.loads(output.stdout)
 
 
@@ -237,6 +248,12 @@ def sync(store, client, limit=4, pages=1, *, automatic=False):
     )
     selected = fresh[: max(1, limit - 2 if rolling else limit // 2)]
     selected = (selected + known + fresh[len(selected) :])[:limit]
+    if rolling and automatic and limit >= 4:
+        # Reserve two slots so repeated large/invalid downloads cannot starve retries.
+        retries = [m for m in known if retry_sheet(old[m["url"]])][:2]
+        selected = [m for m in selected if m not in retries][
+            : limit - len(retries)
+        ] + retries
     for m in selected:
         prior = old.get(m["url"], {})
         if prior.get("status") == "listed":
@@ -244,7 +261,8 @@ def sync(store, client, limit=4, pages=1, *, automatic=False):
         if prior.get("status") == "missing":
             prior["headers"] = {}
         try:
-            same = all(
+            retry = automatic and retry_sheet(prior)
+            same = not retry and all(
                 m[k] == prior.get("doc", {}).get(k) for k in ("original", "uploaded")
             )
             r = client.fetch(m["url"], headers=prior.get("headers", {}) if same else {})
@@ -287,19 +305,32 @@ def sync(store, client, limit=4, pages=1, *, automatic=False):
                 if k in r.headers
             }
             parsed = prior.get("pages", [])
-            if changed or (
-                (metadata_changed or prior.get("status") == "missing") and not parsed
+            if (
+                changed
+                or retry
+                or (
+                    (metadata_changed or prior.get("status") == "missing")
+                    and not parsed
+                )
             ):
-                cache = archive / (digest + ".json")
+                cache = archive / (digest + ".grid2.json")
                 if not cache.exists():
                     cache.write_text(json.dumps(extract(file)))
                 parsed = json.loads(cache.read_text())
             totals[store.stage(m, digest, parsed, headers, automatic=automatic)] += 1
         except Exception as exc:
             totals["errors"] += 1
-            logging.warning(
-                json.dumps({"document": m["id"], "error": type(exc).__name__})
-            )
+            detail = type(exc).__name__
+            if isinstance(exc, subprocess.CalledProcessError):
+                detail += f" worker exit {exc.returncode}"
+                if b"Encrypted or oversized PDF" in (exc.stderr or b""):
+                    detail += " encrypted or over 35 pages"
+            if isinstance(exc, ValueError) and str(exc) in {
+                "Download too large",
+                "Not a PDF",
+            }:
+                detail += " " + str(exc)
+            logging.warning(json.dumps({"document": m["id"], "error": detail}))
     return totals
 
 

@@ -17,6 +17,7 @@ for name in (
     "__init__",
     "store",
     "automatic",
+    "batches",
     "generate",
     "models",
     "engine",

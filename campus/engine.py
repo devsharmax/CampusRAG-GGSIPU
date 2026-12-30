@@ -106,7 +106,21 @@ class Index:
         for d in docs:
             for j, p in enumerate(d["passages"]):
                 for piece in windows(p["summary"], size, overlap):
-                    self.chunks.append((d, j, d["label"] + " — " + piece))
+                    header = d["label"]
+                    if d.get("automatic"):
+                        header = " · ".join(
+                            filter(
+                                None,
+                                [
+                                    header,
+                                    d.get("department"),
+                                    d.get("course"),
+                                    d.get("year"),
+                                    f"p. {p['page']}",
+                                ],
+                            )
+                        )
+                    self.chunks.append((d, j, header + " — " + piece))
         texts = [c[2] for c in self.chunks]
         self.bm = (
             build_index(

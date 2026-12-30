@@ -111,9 +111,44 @@ curl -N -H 'Content-Type: application/json' -d '{"question":"What documents are 
 
 The service uses 404 for absent notices, 413 for missing or excessive request length, 422 for invalid fields, 429 for rate limits and 503 for service failures. An evidence gap returns 200 with an unavailable status.
 
+## Timetable extraction and multimodal tools
+
+The scheduled collector deskews ruled landscape scans and reads the grid using Tesseract. For up to three difficult pages per PDF it can retry with RapidOCR on CPU. The parser checks the session headers, semester, date, weekday, paper code, branch and batch. It supports odd and even four-column semester grids with the specified morning and afternoon slots. Other layouts can remain pending. A successful row does not certify the entire page.
+
+Digital notices use PyMuPDF. Complete table rows retain their column names. Exam schedules require structured fields. Each searchable chunk keeps document and page context. Single years, short and long ranges, explicit year lists and reappear markers are supported. The collector retries eligible older pending datesheets in small batches without replacing reviewed records. Conflicts and revised notices still require review. The two-month retention window applies to the original notice.
+
+Try “when is social media analytics exam usar”, “SMA exam USAR”, or “social media analytcis exam kab hai”. The lookup can repair one long word in a unique multiword subject. Codes, dates and batch years are never fuzzy matched.
+
+### Reproduce the measurements
+
+Install Tesseract with English data, then run these commands from the repository root in the project environment.
+
+```sh
+python -m pip install -r requirements.txt -r requirements-ocr.txt
+python -m eval.tables --rapid
+python -m campus.models
+python -m eval.bge --baseline
+```
+
+Set `CAMPUS_RAPID_OCR=1` for local ingestion. Use `python -m eval.tables --usar-page page11.png` with the rendered [USAR timetable page](https://www.ipu.ac.in/Pubinfo2027/nt201126170724_c7bb0092c2671d2b.pdf#page=11). The target is one reviewed ARD403 row, not a measure of whole-document accuracy.
+
+The manual [CPU workflow](.github/workflows/benchmark.yml) installs the optional BGE dependencies. [This run](https://github.com/devsharmax/UniQuery-RAG/actions/runs/52679669107) compared the first retrieved document and page with 46 answerable fixed references. It excluded model download time and measured search through reranking of the top ten candidates. These are retrieval scores, not live chatbot answer accuracy.
+
+| CPU pair | Dense top 1 | Reranked top 1 | Median search |
+|---|---:|---:|---:|
+| MiniLM | 36/46 | 40/46 | 84 ms |
+| BGE small and BGE reranker base | 36/46 | 43/46 | 776 ms |
+
+### Local vision tools
+
+Only use trusted local PDFs. The following optional commands run outside the public API and never publish model guesses.
+
+- `python -m campus.visual notice.pdf --review-page 11` tries the extractor first. If there are no scan rows, it asks a local Ollama server with `qwen2.5vl:7b` installed for review candidates. Compare each field against the page before approval.
+- `python -m campus.visual notice.pdf --clip-query "exam timetable"` ranks up to five pages by visual similarity. This experiment requires PyTorch, Transformers 4.x and a locally cached `openai/clip-vit-base-patch32` model with safetensors. Scores identify pages only. Public CLIP search remains future work.
+
 ## Future scope
 
-The next step is to help students ask questions with typos, incomplete sentences or a mix of Hindi and English. For example, UniQuery-RAG could interpret “meri ecomerce ki exm kb h?” as “When is my E-Commerce exam?”
+Future work includes questions with several simultaneous spelling errors or incomplete sentences. For example, UniQuery-RAG could interpret “meri ecomerce ki exm kb h?” as “When is my E-Commerce exam?”
 
 - **Conditional query rewriting.** Keep direct SQL lookups for clear questions. For unclear wording, ask the LLM to rewrite the question while preserving paper codes, dates, semesters and batch years.
 - **Fallback search.** If an exact lookup fails, run BM25 keyword search and vector search in parallel. Use the combined results to identify likely subjects, then check the matching SQL records and applicable revisions before giving a date or time.

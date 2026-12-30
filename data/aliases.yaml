@@ -1,5 +1,6 @@
 # Stable names only. Dates and paper codes come from active notices.
 subjects:
+  Social Media Analytics: [sma, social media analysis]
   E-Commerce: [e commerce, ecommerce, electronic commerce]
   Database Management System: [dbms, database management systems, database management]
   Natural Language Processing: [nlp]
@@ -7,6 +8,8 @@ subjects:
   Data Structure and Algorithm: [dsa, data structures and algorithms]
   Computer Organisation and Architecture: [coa, computer organization and architecture]
 programmes:
+  IIOT: [industrial internet of things]
+  AR: [a&r, automation and robotics]
   USAR: [University School of Automation and Robotics]
   B.Tech: [b tech, btech, bachelor of technology]
   AI&DS: [aids, ai ds, artificial intelligence and data science]

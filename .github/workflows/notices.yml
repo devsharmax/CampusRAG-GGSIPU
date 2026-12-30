@@ -20,6 +20,8 @@ jobs:
     if: github.repository == 'devsharmax/UniQuery-RAG' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 100
+    env:
+      CAMPUS_RAPID_OCR: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,6 +32,8 @@ jobs:
           cache: pip
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr-eng tesseract-ocr
       - run: python -m pip install -r requirements.txt
+      - name: Install optional OCR fallback
+        run: python -m pip install -r requirements.txt -r requirements-ocr.txt || echo "CAMPUS_RAPID_OCR=0" >> "$GITHUB_ENV"
       - name: Check four listings and index eligible pages
         if: github.event_name == 'schedule' || inputs.bulk == 'normal'
         run: python -m campus.cloud_sync

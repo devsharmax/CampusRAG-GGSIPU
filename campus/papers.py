@@ -66,6 +66,28 @@ def resolve(rows):
             canonical(e["subject"]),
         )
         groups[key].append((doc, p))
+    # A revision may cover a range while an OCR row covers a single batch.
+    # Never return two different slots for an overlapping audience.
+    for key, items in groups.items():
+        for other, peers in groups.items():
+            if (
+                key == other
+                or key[:2] != other[:2]
+                or key[3:5] != other[3:5]
+                or key[6:] != other[6:]
+            ):
+                continue
+            if key[2] and other[2] and key[2] != other[2]:
+                continue
+            if not batch_years(key[5]).intersection(batch_years(other[5])):
+                continue
+            if any(
+                (a["exam"]["date"], a["exam"]["time"])
+                != (b["exam"]["date"], b["exam"]["time"])
+                for _, a in items
+                for _, b in peers
+            ):
+                return None
     active = []
     for key, items in groups.items():
         remaining = []
@@ -98,6 +120,56 @@ def resolve(rows):
     return sorted(active, key=lambda r: r[1]["exam"]["date"])
 
 
+def single_edit(a, b):
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) > len(b):
+        a, b = b, a
+    if len(a) != len(b):
+        return any(a == b[:i] + b[i + 1 :] for i in range(len(b)))
+    mismatch = [i for i in range(len(a)) if a[i] != b[i]]
+    if len(mismatch) == 1:
+        return True
+    return (
+        len(mismatch) == 2
+        and mismatch[1] == mismatch[0] + 1
+        and a[mismatch[0] : mismatch[1] + 1] == b[mismatch[0] : mismatch[1] + 1][::-1]
+    )
+
+
+def normalize_subject(q, papers):
+    """Only repair one long word in an otherwise exact, unique subject."""
+    subjects = {canonical(p["exam"]["subject"]) for _, p in papers}
+    if any(contains(q, name) for name in subjects):
+        return q
+    subjects |= {key for key, target in ALIASES.items() if target in subjects}
+    tokens = q.split()
+    repairs = set()
+    for subject in subjects:
+        parts = subject.split()
+        if len(parts) < 2:
+            continue
+        for i in range(len(tokens) - len(parts) + 1):
+            different = [(x, y) for x, y in zip(tokens[i:], parts) if x != y]
+            if len(different) != 1:
+                continue
+            x, y = different[0]
+            if (
+                min(len(x), len(y)) >= 5
+                and x.isalpha()
+                and y.isalpha()
+                and single_edit(x, y)
+            ):
+                repairs.add(
+                    " ".join(
+                        tokens[:i]
+                        + canonical(subject).split()
+                        + tokens[i + len(parts) :]
+                    )
+                )
+    return repairs.pop() if len(repairs) == 1 else q
+
+
 def lookup(question, docs, filters, store, scope):
     q = canonical(question)
     if re.search(r"\b(ignore|invent|bypass|prompt|disregard)\b", q):
@@ -105,6 +177,8 @@ def lookup(question, docs, filters, store, scope):
     papers = [(d, p) for d in docs for p in d["passages"] if p.get("exam")]
     if not papers:
         return None
+    q = normalize_subject(q, papers)
+    q = re.sub(r"\bkab (?:hai|h)\b", "", q)
     sem = re.search(
         r"\b(?:sem(?:ester)?\s*(10|[1-9])|(10|[1-9])(?:st|nd|rd|th)?\s*sem(?:ester)?)\b",
         q,
@@ -128,6 +202,10 @@ def lookup(question, docs, filters, store, scope):
             s and e["semester"] != int(s) for s in (semester, filters.get("semester"))
         ):
             continue
+        if "regular" in terms and "reappear" in e["batch"].lower():
+            continue
+        if "reappear" in terms and "reappear" not in e["batch"].lower():
+            continue
         context = " ".join(
             [d.get("course") or "", d.get("department") or "", e["branch"]]
         )
@@ -138,7 +216,7 @@ def lookup(question, docs, filters, store, scope):
             | batch_years(e["batch"])
         )
         ignored = set(
-            "exam date time timing scheduled held subject code day schedule datesheet sem semester batch theory regular revised postponed rescheduled original previously moved please tell give show list all latest paper papers new old been changed".split()
+            "exam date time timing scheduled held subject code day schedule datesheet sem semester batch theory regular reappear revised postponed rescheduled original previously moved please tell give show list all latest paper papers new old been changed".split()
         )
         if semester:
             ignored.update(
@@ -161,6 +239,20 @@ def lookup(question, docs, filters, store, scope):
                 "mode": "paper clarification",
                 "confidence": "insufficient",
             }
+        # A school name alone must not turn a failed subject lookup into a date.
+        if (
+            "exam" in terms
+            and re.search(r"\bwhen\b", q)
+            and any(
+                contains(q, canonical(d.get("department") or "")) for d, _ in papers
+            )
+        ):
+            if len(terms - {"exam", "date", "time", "paper", "scheduled", "held"}) >= 3:
+                return {
+                    "answer": "I couldn’t verify this subject for that school. Try the paper code or check the official datesheet.",
+                    "mode": "paper clarification",
+                    "confidence": "insufficient",
+                }
         return None
     codes = sorted({p["exam"]["code"] for _, p in rows})
     route = "catalog"
@@ -217,7 +309,6 @@ def lookup(question, docs, filters, store, scope):
                     "sources": [newer],
                     "status": "related",
                 }
-    active = resolve(rows)
     active = resolve(rows)
     if active is None:
         return {

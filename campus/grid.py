@@ -14,7 +14,7 @@ else:
     from batches import BRANCH, batch_value
 ENTRY = re.compile(
     r"([A-Z]{2,6}\d{3}[A-Z]?)\s*:\s*([A-Za-z0-9 +&.,/-]{3,100}?)\s*"
-    r"\(([A-Z][A-Z&-]{1,11})\)\s*\(Batch\s+(20\d\d(?:\s*[-–]\s*20\d\d)?)\)"
+    r"\(([A-Z][A-Z&-]{1,11})\)\s*\(Batch\s+(20\d\d(?:\s*(?:[-–,&]|to)\s*(?:20)?\d\d){0,6})\)"
     r"(?:\s*\((Reappear)\))?"
 )
 
@@ -74,7 +74,11 @@ def grid_rows(words, width, lines):
         ]
         for x, y, _, _ in heads
     ]
-    sequence = ordinals == [["1"], ["3"], ["5"], ["7"]]
+    numbers = [
+        [re.sub(r"(?:st|nd|rd|th)$", "", s.lower()) for s in col] for col in ordinals
+    ]
+    even = numbers == [["2"], ["4"], ["6"], ["8"]]
+    sequence = even or numbers == [["1"], ["3"], ["5"], ["7"]]
     result = []
     for top, bottom in zip(boundaries, boundaries[1:]):
         row = [w for w in words if top + 2 < w[1] < bottom - 2]
@@ -89,7 +93,7 @@ def grid_rows(words, width, lines):
         if not any(w[2] >= 80 and w[3].strip("()") == day.strftime("%A") for w in left):
             continue
         for col, (x, y, conf, _) in enumerate(heads):
-            sem = 1 + 2 * col
+            sem = (2 if even else 1) + 2 * col
             if (
                 conf < 85
                 or not sequence
