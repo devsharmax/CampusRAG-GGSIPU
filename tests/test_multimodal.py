@@ -5,6 +5,7 @@ from campus.automatic import automatic_document
 from campus.batches import batch_value
 from campus.papers import lookup, resolve
 from campus.engine import scope
+from campus.grid import grid_rows
 from campus.store import retry_sheet
 from campus.visual import vision_candidate
 from eval.tables import EXPECTED, fixture, measure
@@ -24,6 +25,28 @@ class Multimodal(unittest.TestCase):
     @unittest.skipUnless(shutil.which("tesseract"), "requires Tesseract")
     def test_raster(self):
         self.assertTrue(measure(fixture())["target_exact"])
+
+    def test_independent_sessions(self):
+        words = [(100, 250, 96, "31.12.2026"), (100, 270, 97, "(Thursday)")]
+        for i in range(4):
+            words.extend(
+                [
+                    (260 + 200 * i, 120, 70, str(1 + 2 * i) + '"'),
+                    (300 + 200 * i, 120, 97, "Semester"),
+                ]
+            )
+        for i, s in enumerate("02:00 PM TO 05:00 PM".split()):
+            words.append((680 + 45 * i, 85, 95, s))
+        for i, s in enumerate("ARD403: Social Media Analytics (AIDS)".split()):
+            words.append((800 + 38 * i, 210, 95, s))
+        words.extend([(820, 235, 95, "(Batch"), (875, 235, 95, "2022-2023)")])
+        self.assertEqual(grid_rows(words, 1000, [150, 310]), [EXPECTED])
+        wrong = [
+            (x, y, c, "(Friday)" if s == "(Thursday)" else s) for x, y, c, s in words
+        ]
+        self.assertEqual(grid_rows(wrong, 1000, [150, 310]), [])
+        shifted = [(x - 400 if y == 85 else x, y, c, s) for x, y, c, s in words]
+        self.assertEqual(grid_rows(shifted, 1000, [150, 310]), [])
 
     def test_search(self):
         doc = automatic_document(META, [PAGE])

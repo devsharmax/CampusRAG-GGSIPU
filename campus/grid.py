@@ -60,13 +60,21 @@ def grid_rows(words, width, lines):
         for w in words
         if header - spacing * 0.25 < w[1] < header - spacing * 0.05 and w[2] > 82
     ]
-    times = " ".join(w[3] for w in sorted(timewords)).upper()
-    if not re.search(r"10:00 AM TO 0?1:00 PM.*0?2:00 PM TO 0?5:00 PM", times):
+    # Validate each session independently, so an unreadable morning time
+    # cannot suppress the afternoon or assign it to the wrong columns.
+    split = (heads[1][0] + heads[2][0]) / 2
+    morning = " ".join(w[3] for w in sorted(timewords) if w[0] < split).upper()
+    afternoon = " ".join(w[3] for w in sorted(timewords) if w[0] > split).upper()
+    sessions = (
+        re.search(r"\b10:00 AM TO 0?1:00 PM\b", morning),
+        re.search(r"\b0?2:00 PM TO 0?5:00 PM\b", afternoon),
+    )
+    if not any(sessions):
         return []
     boundaries = [y for y in lines if y > header]
     ordinals = [
         [
-            s.rstrip("°*”®%‘’")
+            s.rstrip('°*”®%‘’"¢™')
             for u, v, score, s in words
             if 0 < x - u < spacing * 0.26
             and abs(v - y) < spacing * 0.05
@@ -90,9 +98,13 @@ def grid_rows(words, width, lines):
             day = datetime.strptime(dates[0], "%d.%m.%Y")
         except ValueError:
             continue
-        if not any(w[2] >= 80 and w[3].strip("()") == day.strftime("%A") for w in left):
+        if not any(
+            w[2] >= 80 and w[3].strip("(){}[]") == day.strftime("%A") for w in left
+        ):
             continue
         for col, (x, y, conf, _) in enumerate(heads):
+            if not sessions[col // 2]:
+                continue
             sem = (2 if even else 1) + 2 * col
             if (
                 conf < 85
