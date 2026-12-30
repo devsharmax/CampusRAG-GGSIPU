@@ -804,35 +804,44 @@ function App() {
                           ) && (
                             <div className="evidence-answer">
                               {intro && <p>{intro}</p>}
-                              {response?.map(({ text: body, refs }, j) => (
-                                <p key={j}>
-                                  {body}{" "}
-                                  {refs.map((n) => {
-                                    const c = claims[n];
-                                    if (!c) return null;
-                                    const source = results.find(
-                                      (d) => d.id === c.source_id,
-                                    );
-                                    if (!source) return null;
-                                    return (
-                                      <a
-                                        key={n}
-                                        className="ref"
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        title={source.original}
-                                        href={source.url + "#page=" + c.page}
-                                      >
-                                        [
-                                        {results.length > 1
-                                          ? results.indexOf(source) + 1 + " · "
-                                          : ""}
-                                        p. {c.page}]{" "}
-                                      </a>
-                                    );
-                                  })}
-                                </p>
-                              ))}
+                              {response?.map(
+                                ({ text: body, refs, label }, j) => (
+                                  <p key={j}>
+                                    {label && (
+                                      <strong className="source-heading">
+                                        {label}
+                                      </strong>
+                                    )}
+                                    {body}{" "}
+                                    {refs.map((n) => {
+                                      const c = claims[n];
+                                      if (!c) return null;
+                                      const source = results.find(
+                                        (d) => d.id === c.source_id,
+                                      );
+                                      if (!source) return null;
+                                      return (
+                                        <a
+                                          key={n}
+                                          className="ref"
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          title={source.original}
+                                          href={source.url + "#page=" + c.page}
+                                        >
+                                          [
+                                          {results.length > 1
+                                            ? results.indexOf(source) +
+                                              1 +
+                                              " · "
+                                            : ""}
+                                          p. {c.page}]{" "}
+                                        </a>
+                                      );
+                                    })}
+                                  </p>
+                                ),
+                              )}
                             </div>
                           )}
                         {generated &&

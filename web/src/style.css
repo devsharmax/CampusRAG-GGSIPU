@@ -911,3 +911,8 @@ article,
   margin: 0;
   font-weight: 600;
 }
+.source-heading {
+  display: block;
+  margin-top: 1em;
+  font-size: 0.95rem;
+}

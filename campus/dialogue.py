@@ -245,6 +245,12 @@ def excerpts(question, claims, count=3):
             )
 
         best = max(sentences, key=score)
+        if (
+            "documents" in terms or "bring" in terms or "checklist" in terms
+        ) and field_score(question, text):
+            best = text
+        elif result and not (score(best)[0] or score(best)[1] or score(best)[2]):
+            continue
         if focus and not focus & focus_words(best):
             continue
         if best.strip() and len(best) <= 850:
@@ -282,6 +288,21 @@ def present(question, reply):
         )
         return reply
     usage = reply.get("usage", {})
+    checklist = bool({"documents", "bring", "checklist"} & set(tokenize(question)))
+    if checklist and len(sources) == 1 and mode != "comparison":
+        group = [
+            {"text": c["text"], "refs": [i]}
+            for i, c in enumerate(claims)
+            if re.search(
+                r"\b(?:checklist|originals|photocopies|bring|documents|carry)\b",
+                c["text"],
+                re.I,
+            )
+        ]
+        if group:
+            reply["response"] = group
+            reply["answer"] = "\n".join(item["text"] for item in group)
+            return reply
     if usage.get("engine") == "generated" and mode != "comparison":
         reply["response"] = [
             {
@@ -313,7 +334,14 @@ def present(question, reply):
             reply["intro"] = (
                 "Here are the key points I found. You can check each one in its linked notice."
             )
+            labels = {d["id"]: d["label"] for d in sources}
+            for part in parts:
+                part["label"] = labels[claims[part["refs"][0]]["source_id"]]
             reply["response"] = parts
     elif usage.get("fallback") != "insufficient_evidence":
         reply["response"] = excerpts(question, claims, 2)
+        if usage.get("engine") == "extractive":
+            ordered = context(question, claims)
+            if ordered:
+                reply["answer"] = "\n".join(claims[i]["text"] for i, _ in ordered)
     return reply

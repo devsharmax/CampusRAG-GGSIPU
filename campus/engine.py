@@ -445,7 +445,12 @@ class Service:
                     "answer": "The collection changed. Please ask again.",
                 }
             reply["answer"] = (
-                reply["intro"] + "\n" + "\n".join(p["text"] for p in reply["response"])
+                reply["intro"]
+                + "\n"
+                + "\n".join(
+                    (p.get("label", "") + " — " if p.get("label") else "") + p["text"]
+                    for p in reply["response"]
+                )
             )
         return reply
 
@@ -881,7 +886,17 @@ class Service:
             and not any(focus & focus_words(t) for t in evidence)
         )
         weak |= any("exam" in p for p in passages) and "exam" in query_terms
-        if weak:
+        if {"documents", "bring", "checklist"} & query_terms and any(
+            re.search(
+                r"\b(?:checklist|originals|photocopies|bring|documents|carry)\b",
+                t,
+                re.I,
+            )
+            for t in evidence
+        ):
+            answer = None
+            usage = {"engine": "extractive", "input_tokens": 0, "output_tokens": 0}
+        elif weak:
             answer = None
             usage = {
                 "input_tokens": 0,

@@ -25,6 +25,7 @@ class Conversation(unittest.TestCase):
         )
         self.assertEqual(result["sources"][0]["id"], "usbas")
         self.assertIn("originals", result["response"][0]["text"])
+        self.assertIn("research proposal", result["answer"])
         claim = result["claims"][result["response"][0]["refs"][0]]
         self.assertTrue(claim["url"].endswith("#page=" + str(claim["page"])))
         next_reply = self.svc.ask("When is Diwali?", {}, history=["usbas"])
