@@ -5,7 +5,7 @@ export { docs };
 export const snapshot = docs.map((d) => ({ ...d, ...scope[d.id] }));
 
 export function collectionQuery(question) {
-  const words = tokens(question);
+  const words = tokens(normalizeQuestion(question));
   if (
     words.includes("datesheet") ||
     (words.includes("exam") && words.includes("schedule"))
@@ -22,6 +22,14 @@ export function collectionQuery(question) {
   )?.[0];
 }
 
+function normalizeQuestion(text) {
+  for (const [pattern, replacement] of Object.entries(config.questionPhrases))
+    text = text.replace(
+      new RegExp("\\b(?:" + pattern + ")\\b", "gi"),
+      replacement,
+    );
+  return text.trim().replace(/\s+/g, " ");
+}
 function sheetTokens(text) {
   for (const [alias, pattern] of Object.entries(config.sheetAliases))
     text = text.replace(new RegExp("\\b(?:" + pattern + ")\\b", "gi"), alias);
@@ -97,6 +105,7 @@ export function tokens(text) {
   );
 }
 export function localResults(q, cat, index, candidates = snapshot) {
+  q = normalizeQuestion(q);
   const kind = collectionQuery(q);
   const pool = candidates.filter((d) => cat === "All" || d.category === cat);
   if (kind) return pool.filter((d) => listed(d, kind, q));

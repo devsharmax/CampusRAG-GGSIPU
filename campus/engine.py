@@ -8,11 +8,19 @@ from zoneinfo import ZoneInfo
 
 from retrieval import CONFIG, build_index, tokenize
 
+from .dialogue import (
+    field_score,
+    normalize,
+    follow_topic,
+    semantic_hint,
+    present,
+    context,
+)
 from .generate import generate, focus_words, question_focus
 from .models import ENC, RANK, paths
 from .store import generation
 from .sheets import sheet_terms, matches, sheet_order, sheet_tokens
-from .papers import lookup
+from .papers import lookup, canonical, resolve
 from .vectors import Vectors, predict, windows
 
 
@@ -88,11 +96,11 @@ def scope(doc, filters):
     return True
 
 
-def rrf(*orders):
+def rrf(*orders, weights=None):
     scores = {}
-    for order in orders:
+    for weight, order in zip(weights or [1] * len(orders), orders, strict=True):
         for n, key in enumerate(order, 1):
-            scores[key] = scores.get(key, 0) + 1 / (60 + n)
+            scores[key] = scores.get(key, 0) + weight / (60 + n)
     return sorted(scores, key=scores.get, reverse=True)
 
 
@@ -139,7 +147,15 @@ class Index:
         )
 
     def search(
-        self, q, filters, prior=None, day=None, mode=None, raw=False, remote=None
+        self,
+        q,
+        filters,
+        prior=None,
+        day=None,
+        mode=None,
+        raw=False,
+        remote=None,
+        reference=None,
     ):
         mode = mode or self.mode
         day = day or datetime.now(ZoneInfo("Asia/Kolkata")).date()
@@ -199,6 +215,10 @@ class Index:
             query = prior_doc["label"] + " " + query
         else:
             prior_doc = None
+        if reference:
+            prior_doc = reference
+            prior = reference["id"]
+            query = reference["label"] + " " + rewrite(q)
         if not (terms or when or prior_doc):
             return []
         eligible = []
@@ -301,7 +321,7 @@ class Index:
                 key=lambda i: remote[(self.chunks[i][0]["id"], self.chunks[i][1])],
                 reverse=True,
             )
-            order = rrf(order, order, semantic)
+            order = rrf(order, semantic, weights=(2, 1))
         if mode == "lexical":
             order.extend(
                 i
@@ -404,8 +424,32 @@ class Service:
                 )
             return self.index
 
-    def ask(self, question, filters, prior=None):
+    def ask(self, question, filters, prior=None, history=()):
         idx = self.get()
+        question = normalize(question)
+        recent = [*history]
+        if prior and prior not in recent[-1:]:
+            recent.append(prior)
+        reference = follow_topic(
+            question, recent, [d for d in idx.docs if scope(d, filters)]
+        )
+        result = self._route(idx, question, filters, prior, reference)
+        reply = present(question, result)
+        if reply.get("intro") and reply.get("response"):
+            if generation(self.store.public()) != idx.version:
+                return {
+                    "status": "unavailable",
+                    "mode": "stale",
+                    "claims": [],
+                    "sources": [],
+                    "answer": "The collection changed. Please ask again.",
+                }
+            reply["answer"] = (
+                reply["intro"] + "\n" + "\n".join(p["text"] for p in reply["response"])
+            )
+        return reply
+
+    def _route(self, idx, question, filters, prior, reference):
         departments = list(
             dict.fromkeys(re.findall(r"\bUS[A-Z]{1,6}\b", question.upper()))
         )
@@ -462,9 +506,9 @@ class Service:
                     "claims": [c for r in parts for c in r["claims"]],
                     "sources": [r["sources"][0] for r in parts],
                 }
-        return self._single(idx, question, filters, prior)
+        return self._single(idx, question, filters, prior, reference)
 
-    def _single(self, idx, question, filters, prior):
+    def _single(self, idx, question, filters, prior, reference=None):
         no = {
             "status": "unavailable",
             "sources": [],
@@ -472,7 +516,34 @@ class Service:
             "answer": "No verified match in the reviewed collection. Check the official listings.",
             "mode": idx.mode,
         }
+        if not question or re.search(
+            r"\b(ignore (?:all|previous)|system prompt|disregard|invent|bypass)\b",
+            question,
+            re.I,
+        ):
+            return no
         kind = collection_query(question)
+        if reference and kind != "datesheets":
+            kind = None
+        # Explicit summaries and topic digests can span multiple documents.
+        overview = bool(
+            re.search(
+                r"\b(?:summari[sz]e|roundup|overview|updates|notices|circulars)\b",
+                question,
+                re.I,
+            )
+        )
+        if overview and not reference and not kind:
+            short = re.sub(
+                r"\b(?:give me|tell me|summari[sz]e|an overview of|roundup|latest|recent|updates|notices|circulars|about|any|show|on|the|all)\b",
+                " ",
+                question,
+                flags=re.I,
+            )
+            short = " ".join(short.split())
+            if short:
+                question = short
+                kind = collection_query(short)
         if kind in (None, "datesheets"):
             direct = lookup(question, idx.docs, filters, self.store, scope)
             if direct is not None:
@@ -510,6 +581,28 @@ class Service:
                     "answer": "No matching date sheet for this programme or selection in the past two months. Check https://www.ipu.ac.in/exam_datesheet.php",
                 }
             claims = []
+            if kind == "datesheets":
+                # Gather all matching rows, independent of the retrieval top-k.
+                named = required.intersection(
+                    {"iiot", "aids", "aiml", "ar", "cse", "ece", "it"}
+                )
+                candidates = []
+                for d in sources:
+                    for p in d["passages"]:
+                        if not p.get("exam"):
+                            continue
+                        exam = p["exam"]
+                        if named and not any(
+                            canonical(t) == canonical(exam["branch"]) for t in named
+                        ):
+                            continue
+                        if filters.get("semester") and exam["semester"] != int(
+                            filters["semester"]
+                        ):
+                            continue
+                        candidates.append((d, p))
+                resolved = resolve(candidates) if candidates else []
+                active = {(d["id"], id(p)) for d, p in resolved or []}
             for doc in sources:
                 rows = {
                     j
@@ -517,11 +610,19 @@ class Service:
                     for j in doc.get("date_rows", {}).get(day, [])
                 }
                 for j, passage in enumerate(doc["passages"]):
+                    if (
+                        kind == "datesheets"
+                        and "exam" in passage
+                        and (doc["id"], id(passage)) not in active
+                    ):
+                        continue
                     if kind == "deadlines" and rows and j not in rows:
                         continue
                     claims.append(
                         dict(
                             **({"exam": passage["exam"]} if "exam" in passage else {}),
+                            kind=passage.get("kind", "text"),
+                            fields=passage.get("fields"),
                             text=passage["summary"],
                             source_id=doc["id"],
                             page=passage["page"],
@@ -541,12 +642,70 @@ class Service:
                 if kind == "datesheets" or not claims
                 else "\n".join(c["text"] for c in claims),
             }
+        standalone = (reference["label"] + " — " + question) if reference else question
         remote = (
-            self.store.semantic(question)
+            self.store.semantic(standalone)
             if getattr(self.store, "semantic_enabled", False)
             else {}
         )
-        results = idx.search(question, filters, prior, remote=remote)
+        results = idx.search(
+            question, filters, prior, remote=remote, reference=reference
+        )
+        if (
+            not results
+            and not reference
+            and getattr(self.store, "semantic_enabled", False)
+        ):
+            # Expand retrieval only. The original programme, year, topic and access
+            # filters still run against every candidate.
+            hint = semantic_hint(question)
+            if hint and hint.casefold() != question.casefold():
+                remote = {**remote, **self.store.semantic(hint)}
+                # Use both wordings together, so that a paraphrase cannot drop
+                # the student's explicit year, programme or other required terms.
+                results = idx.search(
+                    question + " " + hint, filters, prior, remote=remote
+                )
+        if overview and len(results) > 1 and not reference:
+            terms = set(tokenize(question))
+            picked = []
+            for d, j in results:
+                if d.get("link_only") or any(p.get("exam") for p in d["passages"]):
+                    continue
+                if not terms.intersection(idx.weights[d["id"]]):
+                    continue
+                p = d["passages"][j]
+                picked.append(
+                    (
+                        d,
+                        {
+                            "text": p["summary"],
+                            "page": p["page"],
+                            "source_id": d["id"],
+                            "url": d["url"] + "#page=" + str(p["page"]),
+                        },
+                    )
+                )
+                if len(picked) == 5:
+                    break
+            if picked:
+                if generation(self.store.public()) != idx.version:
+                    return no
+                return {
+                    **no,
+                    "status": "related",
+                    "mode": "topic overview",
+                    "version": idx.version,
+                    "sources": [d for d, c in picked],
+                    "claims": [c for d, c in picked],
+                    "answer": "\n".join(c["text"] for d, c in picked),
+                }
+        if not results and reference:
+            return {
+                **no,
+                "answer": "I couldn’t confirm that detail in the previous notice. Please specify the programme or topic.",
+                "mode": "context clarification",
+            }
         if not results:
             terms = set(tokenize(rewrite(question)))
             links = [
@@ -569,6 +728,25 @@ class Service:
                     ),
                 }
             return no
+        if not reference and not period(
+            rewrite(question), datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        ):
+            # Use the requested field as a tie-breaker among high-ranked matches.
+            top_terms = set(tokenize(rewrite(question))) & set(
+                idx.weights[results[0][0]["id"]]
+            )
+
+            def quality(item):
+                d, j = item
+                if not top_terms.issubset(idx.weights[d["id"]]):
+                    return 0
+                best = max(
+                    (field_score(question, p["summary"]) for p in d["passages"]),
+                    default=0,
+                )
+                return best if not d.get("automatic") else 0
+
+            results[:3] = sorted(results[:3], key=quality, reverse=True)
         top, pos = results[0]
         temporal = period(
             rewrite(question), datetime.now(ZoneInfo("Asia/Kolkata")).date()
@@ -667,8 +845,26 @@ class Service:
         if max(scores):
             keep = [i for i, score in enumerate(scores) if score == max(scores)]
         keep.sort(key=lambda i: ranked[i])
+        if (
+            passages
+            and passages[0].get("fields")
+            and re.search(
+                r"\b(?:all|list|table|breakdown|structure|compare)\b", question, re.I
+            )
+        ):
+            # Once a matching table is found, expand rows from the same page and schema.
+            head = passages[0]
+            passages = [
+                p
+                for p in top["passages"]
+                if p["page"] == head["page"]
+                and p.get("fields", {}).keys() == head["fields"].keys()
+            ]
+            keep = list(range(len(passages)))
         claims = [
             dict(
+                fields=passages[i].get("fields"),
+                kind=passages[i].get("kind", "text"),
                 text=passages[i]["summary"],
                 source_id=top["id"],
                 page=passages[i]["page"],
@@ -694,7 +890,11 @@ class Service:
                 "fallback": "insufficient_evidence",
             }
         else:
-            answer, usage = generate(question, evidence)
+            numbered = context(question, claims)
+            answer, usage = generate(question, [text for _, text in numbered])
+            if answer:
+                refs = usage.pop("refs", list(range(len(numbered))))
+                no["evidence_refs"] = [numbered[i][0] for i in refs]
         if generation(self.store.public()) != idx.version:
             return no
         sources = [top]
@@ -706,6 +906,7 @@ class Service:
             "status": "related",
             "sources": sources,
             "claims": claims,
+            "evidence_refs": no.get("evidence_refs", []),
             "answer": answer or "\n".join(p["text"] for p in claims),
             "mode": "hybrid" if remote else idx.mode,
             "confidence": "insufficient"

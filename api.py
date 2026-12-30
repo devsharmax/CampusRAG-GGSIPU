@@ -8,7 +8,7 @@ import uuid
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 from threading import Lock
-from typing import Literal
+from typing import Literal, Annotated
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -55,6 +55,9 @@ class Question(BaseModel):
     course: str = Field("", max_length=80)
     semester: int | None = Field(None, ge=1, le=20)
     year: str = Field("", max_length=12)
+    history: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(
+        default_factory=list, max_length=6
+    )
     previous_id: str | None = Field(None, max_length=80)
 
 
@@ -188,8 +191,9 @@ def ask(body: Question):
     start = time.monotonic()
     result = service.ask(
         body.question,
-        body.model_dump(exclude={"question", "previous_id"}),
+        body.model_dump(exclude={"question", "previous_id", "history"}),
         body.previous_id,
+        history=body.history,
     )
     result["checked_at"] = datetime.now(timezone.utc).isoformat()
     log.info(

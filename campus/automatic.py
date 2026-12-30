@@ -146,7 +146,17 @@ def table_rows(page):
                 and not CONTACT.search(summary)
                 and not SENSITIVE.search(summary)
             ):
-                result.append({"page": page["page"], "summary": summary})
+                result.append(
+                    {
+                        "page": page["page"],
+                        "summary": summary,
+                        "fields": dict(
+                            zip(
+                                headers, [" ".join(v.split()) for v in row], strict=True
+                            )
+                        ),
+                    }
+                )
     return result
 
 
@@ -178,7 +188,11 @@ def automatic_document(meta, pages):
         or SENSITIVE.search(meta["original"])
     ):
         return None
-    if any(SENSITIVE.search(p["text"]) for p in pages):
+    if any(
+        SENSITIVE.search(p["text"])
+        or any(SENSITIVE.search(f["text"]) for f in p.get("figures", []))
+        for p in pages
+    ):
         return None
     # A schedule needs row-level validation. A high average OCR score alone
     # cannot verify a paper code, time or revised date.
@@ -209,7 +223,22 @@ def automatic_document(meta, pages):
                 "semesters": sorted({p["exam"]["semester"] for p in passages}),
             }
     else:
-        passages = [s for p in pages for s in (table_rows(p) or passages_for(p))]
+        passages = []
+        for page in pages:
+            for row in table_rows(page):
+                passages.append({**row, "kind": "table"})
+            for chunk in passages_for(page):
+                passages.append(
+                    {**chunk, "kind": "scan" if page.get("ocr") else "text"}
+                )
+            for figure in page.get("figures", []):
+                # A figure can supply prose labels, never guessed numerical chart values.
+                if re.search(r"\d", figure["text"]):
+                    continue
+                for chunk in passages_for(
+                    {**figure, "ocr": True, "page": page["page"]}
+                ):
+                    passages.append({**chunk, "kind": "figure"})
     if not passages or len(passages) > (300 if schedule else 40):
         return None
     for p in passages:
@@ -234,7 +263,8 @@ def automatic_document(meta, pages):
         "keywords": " ".join(keywords),
         "passages": passages,
         "automatic": True,
-        "ocr": any(
+        "ocr": any(p.get("kind") == "figure" for p in passages)
+        or any(
             p.get("ocr") and any(s["page"] == p["page"] for s in passages)
             for p in pages
         ),

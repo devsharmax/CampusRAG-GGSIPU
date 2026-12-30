@@ -40,8 +40,48 @@ def read_words(image, psm):
     return csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE)
 
 
+def figure_text(page, remaining):
+    """OCR large raster regions in otherwise digital notices, within worker limits."""
+    items = []
+    if not remaining:
+        return items, remaining
+    for info in page.get_image_info()[:24]:
+        box = fitz.Rect(info["bbox"]) & page.rect
+        if box.is_empty or box.get_area() < 0.08 * page.rect.get_area():
+            continue
+        if len(page.get_text("text", clip=box).strip()) > 60:
+            continue
+        remaining -= 1
+        try:
+            factor = min(3.0, 1500 / max(box.width, box.height))
+            pix = page.get_pixmap(
+                clip=box, matrix=fitz.Matrix(factor, factor), colorspace=fitz.csGRAY
+            )
+            image = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+            tokens = [
+                w
+                for w in read_words(image, 6)
+                if w["level"] == "5" and w["text"].strip()
+            ]
+            if tokens:
+                items.append(
+                    {
+                        "text": " ".join(w["text"] for w in tokens)[:3000],
+                        "confidence": round(
+                            sum(float(w["conf"]) for w in tokens) / len(tokens), 1
+                        ),
+                    }
+                )
+        except (RuntimeError, ValueError, subprocess.SubprocessError):
+            pass
+        if not remaining:
+            break
+    return items, remaining
+
+
 def pages(path):
     out = []
+    remaining = 4
     retries = 3 if os.getenv("CAMPUS_RAPID_OCR") == "1" else 0
     with fitz.open(path, filetype="pdf") as doc:
         if doc.needs_pass or not 1 <= len(doc) <= 35:
@@ -49,6 +89,7 @@ def pages(path):
         for n, page in enumerate(doc):
             body = clean(page.get_text(sort=True))
             ocr = len(re.sub(r"\W", "", body)) < 70
+            figures = []
             cells = []
             tables = []
             confidence = 100
@@ -136,6 +177,10 @@ def pages(path):
                     tables = [t.extract() for t in page.find_tables().tables]
                 except (ValueError, RuntimeError):
                     pass
+                try:
+                    figures, remaining = figure_text(page, remaining)
+                except (ValueError, RuntimeError):
+                    pass
             dates = re.findall(r"\b\d{1,2}[-./]\d{1,2}[-./]\d{2,4}\b", body)
             out.append(
                 {
@@ -144,6 +189,7 @@ def pages(path):
                     "ocr": ocr,
                     "confidence": confidence,
                     "tables": tables,
+                    "figures": figures,
                     "cells": cells,
                     "dates": dates,
                 }

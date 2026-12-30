@@ -88,3 +88,13 @@ test("School timetable queries include programme titles and ignore drafts", () =
     [],
   );
 });
+
+test("Natural requests preserve programme and exam type", () => {
+  const docs = [
+    { original: "Final Date Sheet B.Tech IIoT end term", category: "Exams" },
+    { original: "Date Sheet B.Tech IIoT mid term", category: "Exams" },
+  ];
+  assert.deepEqual(localResults("IIoT end sem datesheet", "All", index, docs), [
+    docs[0],
+  ]);
+});

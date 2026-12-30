@@ -23,7 +23,7 @@ export async function loadCatalog() {
   }
 }
 export async function requestAnswer(
-  { question, category, previous_id, filters },
+  { question, category, previous_id, history, filters },
   signal,
   progress,
 ) {
@@ -49,6 +49,7 @@ export async function requestAnswer(
       question,
       category,
       previous_id,
+      history,
       ...filters,
       semester: Number(filters.semester) || null,
     }),

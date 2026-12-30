@@ -21,6 +21,7 @@ for name in (
     "generate",
     "models",
     "engine",
+    "dialogue",
     "reader",
     "sheets",
     "papers",

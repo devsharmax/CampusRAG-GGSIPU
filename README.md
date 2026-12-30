@@ -58,7 +58,17 @@ flowchart LR
   K --> U[FastAPI stream to React]
 ```
 
-**Answers.** Docker runs Qwen2.5 0.5B Instruct through a local llama.cpp API. It receives the question and passages from the matching document. The server checks the response against those passages and attaches citations from the database. Unsupported output or a model timeout triggers an extractive fallback. Lists and date ranges use deterministic rules. Generation checks are imperfect, so verify the cited page. See [operations](docs/OPERATIONS.md) for configuration.
+### Conversation across university notices
+
+The hosted assistant adapts the conversation, hybrid ranking and numbered context from [Multimodal-RAG-Assistant](https://github.com/devsharmax/Multimodal-RAG-Assistant). Try “When is the USBAS PhD interview?”, then “What documents should I bring?”, then switch to “When is Diwali?” or “Summarize admissions updates”.
+
+- The client supplies at most six recent source IDs. The service resolves them against active notices and current filters. A new subject can start a fresh search.
+- The hosted service combines keyword and semantic rankings with weighted reciprocal rank fusion. If general retrieval fails, the configured model can suggest a search phrase. The original constraints stay in the query. Programme and paper lookups retain their structured routes.
+- A topic overview selects up to five source passages. Each proposed summary is checked against its own source. Click the inline page references to read the evidence. Low-confidence model output falls back to excerpts.
+- New PDFs can contribute native text, labelled table rows, scanned pages and text in large embedded images. The worker processes at most four embedded image regions per PDF. It skips low-confidence figure text and numeric figures. It does not infer values from plots. Existing approved notices are unchanged.
+- Schedules distinguish partial row coverage from a full PDF. Always check the original and subsequent revisions.
+
+**Answers.** Docker runs Qwen2.5 0.5B Instruct through a local llama.cpp API. It receives the question and passages from the matching document. The server checks the response against those passages and attaches citations from the database. Unsupported output or a model timeout triggers an extractive fallback. Source lists and date ranges use deterministic rules. Explicit overview requests may also use a model for short summaries. Generation checks are imperfect, so verify the cited page. See [operations](docs/OPERATIONS.md) for configuration.
 
 **Updates.** The hosted collector checks four university listings every hour and processes up to 16 attachments per run. Official links appear before their text is approved. See [hosting](docs/HOSTING.md) for retention and [operations](docs/OPERATIONS.md) for local Docker settings.
 
@@ -150,7 +160,7 @@ Only use trusted local PDFs. The following optional commands run outside the pub
 
 Future work includes questions with several simultaneous spelling errors or incomplete sentences. For example, UniQuery-RAG could interpret “meri ecomerce ki exm kb h?” as “When is my E-Commerce exam?”
 
-- **Conditional query rewriting.** Keep direct SQL lookups for clear questions. For unclear wording, ask the LLM to rewrite the question while preserving paper codes, dates, semesters and batch years.
+- **Conditional query rewriting.** Keep direct SQL lookups for clear questions. Expand the existing fallback to handle more multilingual follow-ups while preserving paper codes, dates, semesters and batch years.
 - **Fallback search.** If an exact lookup fails, run BM25 keyword search and vector search in parallel. Use the combined results to identify likely subjects, then check the matching SQL records and applicable revisions before giving a date or time.
 - **Clarification.** If several papers still match, ask for the programme or paper code. Never silently change one code into another.
 - **Robustness evaluation.** Test 200 additional questions covering spelling, grammar, abbreviations, Hinglish, incorrect paper codes and incomplete requests. Compare answer accuracy, safe abstention, response time and API usage against the current system.

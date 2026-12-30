@@ -267,8 +267,14 @@ function App() {
         {
           question: text,
           category,
+          history: unfiltered
+            ? []
+            : (chat?.turns || [])
+                .slice(-6)
+                .filter((t) => t.results.length === 1)
+                .map((t) => t.results[0].id),
           previous_id:
-            chat?.turns.at(-1)?.results?.length === 1
+            !unfiltered && chat?.turns.at(-1)?.results?.length === 1
               ? chat.turns.at(-1).results[0].id
               : undefined,
           filters: selection,
@@ -297,6 +303,8 @@ function App() {
       direct: ["exam rows", "paper clarification"].includes(data?.mode)
         ? data.answer
         : null,
+      response: data?.response || [],
+      intro: data?.mode === "context clarification" ? data.answer : data?.intro,
       generated: data?.usage?.engine === "generated" ? data.answer : null,
       fallback: data?.usage?.fallback,
       text,
@@ -340,6 +348,27 @@ function App() {
             of {d.page_count} pages searchable. Check the original.
           </small>
         )}
+        {expanded &&
+          claims
+            ?.filter((c) => c.fields)
+            .map((c, i) => (
+              <dl key={i} className="notice-row">
+                {Object.entries(c.fields).map(([name, value]) => (
+                  <div key={name}>
+                    <dt>{name}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+                <a
+                  className="ref"
+                  href={c.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  [p. {c.page}]
+                </a>
+              </dl>
+            ))}
         {expanded && claims?.some((c) => c.exam) && (
           <>
             <div
@@ -412,7 +441,7 @@ function App() {
         {expanded &&
           (claims?.length
             ? claims
-                .filter((c) => !c.exam)
+                .filter((c) => !c.exam && !c.fields)
                 .map((c) => ({ page: c.page, summary: c.text }))
             : d.passages
           ).map((p, i) => (
@@ -445,7 +474,7 @@ function App() {
     <>
       {(apiOrigin || sync?.generation_configured) && (
         <small>
-          Groq may process your question and matching notice text. Avoid
+          Groq may process your question and relevant notice text. Avoid
           personal details.
         </small>
       )}
@@ -616,8 +645,8 @@ function App() {
               </h1>
               <p className="sub">
                 Search {catalog.length} university notices{" "}
-                {connected ? "from the past two months" : "in this snapshot"}{" "}
-                and open the official PDFs.
+                {connected ? "from the past two months" : "in this snapshot"}.
+                Ask about deadlines, campus services, events or exams.
               </p>
               {composer}
               <h3>Try asking</h3>
@@ -628,7 +657,12 @@ function App() {
                         ? topics[0]
                         : [CalendarDays, "Show exam datesheets"],
                       [GraduationCap, "When are the Ph.D. interviews?"],
-                      [FileText, "Show all notices"],
+                      [
+                        FileText,
+                        connected
+                          ? "Summarize admissions updates"
+                          : "Show all notices",
+                      ],
                       [ClipboardCheck, "List all deadlines"],
                     ]
                   : topics
@@ -668,6 +702,8 @@ function App() {
                     error,
                     mode,
                     generated,
+                    response,
+                    intro,
                     direct,
                     selection,
                     fallback,
@@ -714,7 +750,7 @@ function App() {
                               .{" "}
                             </p>
                           )}
-                          {results.length > 0 && (
+                          {results.length > 0 && !intro && (
                             <p>
                               Check your programme, semester and any later
                               revisions before using a schedule.
@@ -760,13 +796,53 @@ function App() {
                               )}
                             </div>
                           )}
+                        {(intro || response?.length > 0) &&
+                          results.every((d) =>
+                            catalog.some(
+                              (x) => x.id === d.id && x.sha256 === d.sha256,
+                            ),
+                          ) && (
+                            <div className="evidence-answer">
+                              {intro && <p>{intro}</p>}
+                              {response?.map(({ text: body, refs }, j) => (
+                                <p key={j}>
+                                  {body}{" "}
+                                  {refs.map((n) => {
+                                    const c = claims[n];
+                                    if (!c) return null;
+                                    const source = results.find(
+                                      (d) => d.id === c.source_id,
+                                    );
+                                    if (!source) return null;
+                                    return (
+                                      <a
+                                        key={n}
+                                        className="ref"
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        title={source.original}
+                                        href={source.url + "#page=" + c.page}
+                                      >
+                                        [
+                                        {results.length > 1
+                                          ? results.indexOf(source) + 1 + " · "
+                                          : ""}
+                                        p. {c.page}]{" "}
+                                      </a>
+                                    );
+                                  })}
+                                </p>
+                              ))}
+                            </div>
+                          )}
                         {generated &&
+                          !response?.length &&
                           results.every((d) =>
                             catalog.some(
                               (x) => x.id === d.id && x.sha256 === d.sha256,
                             ),
                           ) && <p className="generated">{generated}</p>}
-                        {fallback && (
+                        {fallback && !response?.length && (
                           <p className="fallback">
                             {fallback === "insufficient_evidence"
                               ? "The source doesn’t confirm the requested detail."
@@ -778,7 +854,7 @@ function App() {
                         )}
                         <small>
                           {results.length}{" "}
-                          {results.length === 1 ? "notice" : "notices"} ·{" "}
+                          {results.length === 1 ? "source" : "sources"} ·{" "}
                           {direct
                             ? "Official timetable"
                             : mode || "Offline snapshot"}{" "}
@@ -791,7 +867,16 @@ function App() {
                             card(
                               d,
                               mode !== "paper clarification" &&
-                                mode !== "datesheets",
+                                (!response?.length ||
+                                  mode === "datesheets" ||
+                                  claims.some((c) => c.fields || c.exam) ||
+                                  d.category === "Exams" ||
+                                  (claims.length > response.length &&
+                                    results.length === 1)) &&
+                                (mode !== "datesheets" ||
+                                  claims.some(
+                                    (c) => c.exam && c.source_id === d.id,
+                                  )),
                               claims?.filter((c) => c.source_id === d.id),
                               mode === "datesheets",
                             )
@@ -809,7 +894,8 @@ function App() {
                       collectionQuery(text) === "datesheets" ? null : (
                       <p>
                         {error ||
-                          "I couldn’t verify that in this collection. Try a programme or paper code."}{" "}
+                          intro ||
+                          "I couldn’t verify that from the available notices. Try a programme, event, or keyword."}{" "}
                         Check the{" "}
                         <button
                           className="inline"
