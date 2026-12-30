@@ -124,8 +124,9 @@ def extract(file):
     env = {
         k: v
         for k, v in os.environ.items()
-        if k in ("PATH", "SYSTEMROOT", "TESSDATA_PREFIX", "LANG")
+        if k in ("PATH", "SYSTEMROOT", "TESSDATA_PREFIX", "LANG", "CAMPUS_RAPID_OCR")
     }
+    env["OPENBLAS_NUM_THREADS"] = "1"
     env["OMP_THREAD_LIMIT"] = "1"
     cmd = [sys.executable, "-I", str(Path(__file__).with_name("extract.py")), str(file)]
     output = subprocess.run(cmd, timeout=120, check=True, capture_output=True, env=env)
